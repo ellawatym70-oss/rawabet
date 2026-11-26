@@ -1,0 +1,164 @@
+import assert from "node:assert/strict";
+import { describe, it } from "node:test";
+import {
+  canAccessStudio,
+  canArchiveOrUnpublish,
+  canCreateArticle,
+  canEditArticle,
+  canManageFrontpage,
+  canManageTaxonomyAndCollections,
+  canManageUsers,
+  canPublishOrSchedule,
+  canReviewFacts,
+  canTransitionArticle,
+  canUploadMedia,
+  canViewAnalytics,
+  canViewTeam,
+  safeRedirectPath,
+  type EditorialProfile,
+} from "./rbac.ts";
+
+function makeProfile(
+  overrides: Partial<EditorialProfile> = {}
+): EditorialProfile {
+  return {
+    id: "user-1",
+    full_name: "محرر تجريبي",
+    slug: "editor-1",
+    email: "editor@rawabet.example",
+    role: "writer",
+    can_review_facts: false,
+    bio: "",
+    avatar_media_id: null,
+    is_active: true,
+    ...overrides,
+  };
+}
+
+describe("RBAC matrix enforcement", () => {
+  it("denies studio and all capabilities when profile is null or inactive", () => {
+    const inactiveAdmin = makeProfile({
+      role: "admin",
+      can_review_facts: true,
+      is_active: false,
+    });
+
+    for (const user of [null, undefined, inactiveAdmin]) {
+      assert.equal(canAccessStudio(user), false);
+      assert.equal(canCreateArticle(user), false);
+      assert.equal(canEditArticle(user, "user-1", "draft"), false);
+      assert.equal(canTransitionArticle(user, "draft", "in_review"), false);
+      assert.equal(canPublishOrSchedule(user), false);
+      assert.equal(canArchiveOrUnpublish(user), false);
+      assert.equal(canManageFrontpage(user), false);
+      assert.equal(canManageTaxonomyAndCollections(user), false);
+      assert.equal(canUploadMedia(user), false);
+      assert.equal(canManageUsers(user), false);
+      assert.equal(canReviewFacts(user), false);
+      assert.equal(canViewTeam(user), false);
+      assert.equal(canViewAnalytics(user), false);
+    }
+  });
+
+  it("enforces writer boundaries strictly (own editable drafts only, no publish/archive)", () => {
+    const writer = makeProfile({ id: "w-1", role: "writer" });
+
+    assert.equal(canAccessStudio(writer), true);
+    assert.equal(canCreateArticle(writer), true);
+    assert.equal(canUploadMedia(writer), true);
+    assert.equal(canPublishOrSchedule(writer), false);
+    assert.equal(canArchiveOrUnpublish(writer), false);
+    assert.equal(canManageFrontpage(writer), false);
+    assert.equal(canManageTaxonomyAndCollections(writer), false);
+    assert.equal(canManageUsers(writer), false);
+    assert.equal(canReviewFacts(writer), false);
+
+    // Own pitch/draft/changes_requested allowed; other user's draft or in_review/published denied
+    assert.equal(canEditArticle(writer, "w-1", "pitch"), true);
+    assert.equal(canEditArticle(writer, "w-1", "draft"), true);
+    assert.equal(canEditArticle(writer, "w-1", "changes_requested"), true);
+    assert.equal(canEditArticle(writer, "w-1", "in_review"), false);
+    assert.equal(canEditArticle(writer, "w-1", "published"), false);
+    assert.equal(canEditArticle(writer, "w-2", "draft"), false);
+    assert.equal(canEditArticle(writer, "w-2", "draft", true), true);
+
+    // Transitions
+    assert.equal(canTransitionArticle(writer, "draft", "in_review"), true);
+    assert.equal(
+      canTransitionArticle(writer, "changes_requested", "in_review"),
+      true
+    );
+    assert.equal(canTransitionArticle(writer, "draft", "ready"), false);
+    assert.equal(canTransitionArticle(writer, "draft", "published"), false);
+    assert.equal(canTransitionArticle(writer, "in_review", "draft"), false);
+    assert.equal(canTransitionArticle(writer, "draft", "in_review", false), false);
+  });
+
+  it("supports composable can_review_facts flag without granting publish or admin powers", () => {
+    const reviewerWriter = makeProfile({
+      id: "w-rev",
+      role: "writer",
+      can_review_facts: true,
+    });
+
+    assert.equal(canReviewFacts(reviewerWriter), true);
+    assert.equal(canPublishOrSchedule(reviewerWriter), false);
+    assert.equal(canManageUsers(reviewerWriter), false);
+    assert.equal(canEditArticle(reviewerWriter, "other-id", "draft"), false);
+  });
+
+  it("enforces editor vs editor_in_chief vs admin vs media_manager capabilities", () => {
+    const editor = makeProfile({ role: "editor" });
+    const chief = makeProfile({ role: "editor_in_chief" });
+    const admin = makeProfile({ role: "admin" });
+    const media = makeProfile({ role: "media_manager" });
+
+    // media_manager: media upload only, no article/taxonomy/admin actions
+    assert.equal(canAccessStudio(media), true);
+    assert.equal(canUploadMedia(media), true);
+    assert.equal(canCreateArticle(media), false);
+    assert.equal(canEditArticle(media, media.id, "draft"), false);
+    assert.equal(canTransitionArticle(media, "draft", "in_review"), false);
+    assert.equal(canReviewFacts(media), false);
+
+    // editor: can edit non-archived, publish/schedule, review facts, view analytics; CANNOT archive/unpublish/frontpage/taxonomy/users
+    assert.equal(canEditArticle(editor, "other", "draft"), true);
+    assert.equal(canEditArticle(editor, "other", "archived"), false);
+    assert.equal(canPublishOrSchedule(editor), true);
+    assert.equal(canTransitionArticle(editor, "ready", "published"), true);
+    assert.equal(canTransitionArticle(editor, "ready", "scheduled"), true);
+    assert.equal(canTransitionArticle(editor, "published", "draft"), false);
+    assert.equal(canTransitionArticle(editor, "ready", "archived"), false);
+    assert.equal(canArchiveOrUnpublish(editor), false);
+    assert.equal(canManageFrontpage(editor), false);
+    assert.equal(canManageTaxonomyAndCollections(editor), false);
+    assert.equal(canViewAnalytics(editor), true);
+    assert.equal(canViewTeam(editor), false);
+    assert.equal(canManageUsers(editor), false);
+
+    // editor_in_chief: full editorial control, frontpage, taxonomy/collections, team view; CANNOT manage users/settings
+    assert.equal(canEditArticle(chief, "other", "archived"), true);
+    assert.equal(canTransitionArticle(chief, "published", "draft"), true);
+    assert.equal(canTransitionArticle(chief, "published", "archived"), true);
+    assert.equal(canArchiveOrUnpublish(chief), true);
+    assert.equal(canManageFrontpage(chief), true);
+    assert.equal(canManageTaxonomyAndCollections(chief), true);
+    assert.equal(canViewTeam(chief), true);
+    assert.equal(canManageUsers(chief), false);
+
+    // admin: everything including user management
+    assert.equal(canManageUsers(admin), true);
+    assert.equal(canManageFrontpage(admin), true);
+    assert.equal(canArchiveOrUnpublish(admin), true);
+  });
+
+  it("validates safe relative redirect paths to block open redirects", () => {
+    assert.equal(safeRedirectPath("/studio"), "/studio");
+    assert.equal(safeRedirectPath("/studio/articles?status=draft"), "/studio/articles?status=draft");
+    assert.equal(safeRedirectPath("//evil.example/phish"), "/studio");
+    assert.equal(safeRedirectPath("/\\evil.example"), "/studio");
+    assert.equal(safeRedirectPath("https://evil.example"), "/studio");
+    assert.equal(safeRedirectPath("javascript:alert(1)"), "/studio");
+    assert.equal(safeRedirectPath(undefined), "/studio");
+  });
+});

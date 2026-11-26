@@ -1,0 +1,74 @@
+"use client";
+
+import {
+  Badge,
+  type EditorialArticleStatus,
+  type EditorialArticleType,
+} from "@/components/ui/Badge";
+import { DataTable, type DataTableColumn } from "@/components/ui/DataTable";
+
+export interface AttentionArticleRow {
+  id: string;
+  title: string;
+  type: EditorialArticleType;
+  status: EditorialArticleStatus;
+  updated_at: string;
+  scheduled_at: string | null;
+}
+
+function formatStudioDate(iso: string): string {
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) {
+    return "—";
+  }
+  return new Intl.DateTimeFormat("ar-EG-u-nu-latn", {
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).format(date);
+}
+
+const COLUMNS: DataTableColumn<AttentionArticleRow>[] = [
+  {
+    key: "title",
+    header: "عنوان المادة",
+    cell: (row) => (
+      <span className="font-medium text-ink-primary">{row.title}</span>
+    ),
+  },
+  {
+    key: "type",
+    header: "النوع",
+    cell: (row) => <Badge variant="contentType" articleType={row.type} />,
+  },
+  {
+    key: "status",
+    header: "الحالة",
+    cell: (row) => <Badge variant="status" status={row.status} />,
+  },
+  {
+    key: "updated_at",
+    header: "آخر تحديث",
+    numeric: true,
+    cell: (row) => (
+      <span className="text-ink-secondary">{formatStudioDate(row.updated_at)}</span>
+    ),
+  },
+];
+
+export function StudioAttentionTable({
+  rows,
+}: {
+  rows: AttentionArticleRow[];
+}) {
+  return (
+    <DataTable
+      caption="المواد التي تحتاج إلى متابعة تحريرية"
+      columns={COLUMNS}
+      rows={rows}
+      getRowId={(row) => row.id}
+      emptyTitle="لا مواد تحتاج انتباهاً الآن"
+      emptyDescription="عند إرسال مسودة للمراجعة أو طلب تعديل أو جدولة مادة ستظهر هنا مباشرة."
+    />
+  );
+}
