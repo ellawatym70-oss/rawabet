@@ -1,5 +1,6 @@
 import { cache } from "react";
 import { redirect } from "next/navigation";
+import { connection } from "next/server";
 import { isSupabaseConfigured } from "@/lib/env";
 import { createClient } from "@/lib/supabase/server";
 import {
@@ -66,6 +67,7 @@ export const getCurrentEditorialUser = cache(
 export async function requireEditorialUser(
   nextPath = "/studio"
 ): Promise<EditorialAuthResult> {
+  await connection();
   const profile = await getCurrentEditorialUser();
 
   if (!profile) {

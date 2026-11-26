@@ -21,6 +21,7 @@ import { BrandMark } from "@/components/brand/BrandMark";
 import { ThemeToggle } from "@/components/theme/ThemeToggle";
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
+import { ToastProvider } from "@/components/ui/Toast";
 import { signOutAction } from "@/lib/auth/actions";
 import {
   canManageTaxonomyAndCollections,
@@ -142,7 +143,8 @@ export function StudioShell({
     profile.role === "writer";
 
   return (
-    <div className="flex min-h-dvh flex-col bg-surface-canvas text-ink-primary">
+    <ToastProvider>
+      <div className="flex min-h-dvh flex-col bg-surface-canvas text-ink-primary">
       {/* Studio Top Bar */}
       <header className="sticky top-0 z-30 border-b border-border-hairline bg-surface-elevated">
         <div
@@ -280,6 +282,7 @@ export function StudioShell({
           </Dialog.Content>
         </Dialog.Portal>
       </Dialog.Root>
-    </div>
+      </div>
+    </ToastProvider>
   );
 }

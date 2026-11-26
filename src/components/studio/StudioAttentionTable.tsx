@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import {
   Badge,
   type EditorialArticleStatus,
@@ -33,7 +34,12 @@ const COLUMNS: DataTableColumn<AttentionArticleRow>[] = [
     key: "title",
     header: "عنوان المادة",
     cell: (row) => (
-      <span className="font-medium text-ink-primary">{row.title}</span>
+      <Link
+        href={`/studio/articles/${row.id}`}
+        className="font-medium text-ink-primary transition-colors duration-[var(--motion-fast)] hover:text-accent-primary"
+      >
+        <bdi>{row.title}</bdi>
+      </Link>
     ),
   },
   {

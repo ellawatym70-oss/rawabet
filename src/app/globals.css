@@ -120,3 +120,84 @@
     transform: none;
   }
 }
+
+/* TipTap RTL Editorial Prose Styles (using semantic tokens only) */
+.rawabet-editor-prose.ProseMirror {
+  outline: none;
+  min-height: 420px;
+  font-family: var(--font-article);
+  font-size: var(--text-article);
+  line-height: var(--leading-article);
+  color: var(--ink-primary);
+  text-align: start;
+}
+
+.rawabet-editor-prose.ProseMirror p {
+  margin-block: 0 1.25em;
+}
+
+.rawabet-editor-prose.ProseMirror h2 {
+  font-family: var(--font-ui);
+  font-size: var(--text-h2);
+  line-height: var(--leading-h2);
+  font-weight: 600;
+  color: var(--ink-primary);
+  margin-block: 1.75em 0.65em;
+}
+
+.rawabet-editor-prose.ProseMirror h3 {
+  font-family: var(--font-ui);
+  font-size: var(--text-h3);
+  line-height: var(--leading-h3);
+  font-weight: 600;
+  color: var(--ink-primary);
+  margin-block: 1.4em 0.5em;
+}
+
+.rawabet-editor-prose.ProseMirror blockquote {
+  margin-block: 1.5em;
+  padding: 1rem 1.25rem;
+  border-radius: var(--radius-callout);
+  border: 1px solid var(--border-hairline);
+  background-color: var(--surface-subtle);
+  color: var(--ink-primary);
+  font-size: var(--text-h3);
+  line-height: var(--leading-article);
+}
+
+.rawabet-editor-prose.ProseMirror blockquote p:last-child {
+  margin-block-end: 0;
+}
+
+.rawabet-editor-prose.ProseMirror ul {
+  list-style-type: disc;
+  padding-inline-start: 1.5rem;
+  margin-block: 0 1.25em;
+}
+
+.rawabet-editor-prose.ProseMirror ol {
+  list-style-type: decimal;
+  padding-inline-start: 1.5rem;
+  margin-block: 0 1.25em;
+}
+
+.rawabet-editor-prose.ProseMirror li {
+  margin-block: 0.35em;
+}
+
+.rawabet-editor-prose.ProseMirror a {
+  color: var(--accent-primary);
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+
+.rawabet-editor-prose.ProseMirror .is-editor-empty:first-child::before,
+.rawabet-editor-prose.ProseMirror p.is-empty::before {
+  content: attr(data-placeholder);
+  float: inline-start;
+  height: 0;
+  pointer-events: none;
+  color: var(--ink-muted);
+  font-family: var(--font-ui);
+  font-size: var(--text-ui);
+}

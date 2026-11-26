@@ -273,7 +273,7 @@ function InteractiveShowcaseInner() {
 
           <div className="border-t border-border-hairline pt-4">
             <p className="mb-3 text-[length:var(--text-caption)] font-medium text-ink-muted">
-              أزرار لوحة المحرر (<bdi>Operate</bdi>) — ارتفاع 36px و32px
+              أزرار لوحة المحرر (<bdi>Operate</bdi>) — ارتفاع <bdi>36px</bdi> و <bdi>32px</bdi>
             </p>
             <div className="flex flex-wrap items-center gap-3">
               <Button variant="primary" size="studio">

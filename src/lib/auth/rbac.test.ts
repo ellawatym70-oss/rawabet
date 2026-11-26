@@ -4,7 +4,9 @@ import {
   canAccessStudio,
   canArchiveOrUnpublish,
   canCreateArticle,
+  canDeleteMedia,
   canEditArticle,
+  canEditMedia,
   canManageFrontpage,
   canManageTaxonomyAndCollections,
   canManageUsers,
@@ -150,6 +152,17 @@ describe("RBAC matrix enforcement", () => {
     assert.equal(canManageUsers(admin), true);
     assert.equal(canManageFrontpage(admin), true);
     assert.equal(canArchiveOrUnpublish(admin), true);
+
+    // media edit/delete boundaries
+    const writer = makeProfile({ id: "writer-1", role: "writer" });
+    assert.equal(canEditMedia(writer, "writer-1"), true);
+    assert.equal(canEditMedia(writer, "other-id"), false);
+    assert.equal(canDeleteMedia(writer, "writer-1"), true);
+    assert.equal(canDeleteMedia(writer, "other-id"), false);
+    assert.equal(canEditMedia(editor, "other-id"), true);
+    assert.equal(canDeleteMedia(editor, "other-id"), false);
+    assert.equal(canDeleteMedia(media, "other-id"), true);
+    assert.equal(canDeleteMedia(chief, "other-id"), true);
   });
 
   it("validates safe relative redirect paths to block open redirects", () => {

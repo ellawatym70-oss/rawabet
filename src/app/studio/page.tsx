@@ -134,7 +134,7 @@ async function StudioOverviewContent() {
 
         {canCreateArticle(profile) ? (
           <Link
-            href="/studio/articles"
+            href="/studio/articles/new"
             className="inline-flex min-h-[44px] lg:min-h-[var(--control-height-studio)] items-center gap-2 rounded-[var(--radius-control)] bg-accent-primary px-4 text-[length:var(--text-meta)] font-medium text-ink-on-accent transition-colors duration-[var(--motion-fast)] ease-[var(--motion-ease)] hover:bg-accent-primary-hover"
           >
             <Plus size={16} strokeWidth={1.75} aria-hidden="true" />

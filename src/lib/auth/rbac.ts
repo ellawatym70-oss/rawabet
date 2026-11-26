@@ -190,6 +190,37 @@ export function canUploadMedia(
   );
 }
 
+export function canEditMedia(
+  profile: EditorialProfile | null | undefined,
+  uploadedBy: string | null | undefined
+): boolean {
+  if (!canAccessStudio(profile)) return false;
+  if (
+    profile.role === "admin" ||
+    profile.role === "editor_in_chief" ||
+    profile.role === "editor" ||
+    profile.role === "media_manager"
+  ) {
+    return true;
+  }
+  return Boolean(uploadedBy && uploadedBy === profile.id);
+}
+
+export function canDeleteMedia(
+  profile: EditorialProfile | null | undefined,
+  uploadedBy: string | null | undefined
+): boolean {
+  if (!canAccessStudio(profile)) return false;
+  if (
+    profile.role === "admin" ||
+    profile.role === "editor_in_chief" ||
+    profile.role === "media_manager"
+  ) {
+    return true;
+  }
+  return Boolean(uploadedBy && uploadedBy === profile.id);
+}
+
 export function canManageUsers(
   profile: EditorialProfile | null | undefined
 ): boolean {
