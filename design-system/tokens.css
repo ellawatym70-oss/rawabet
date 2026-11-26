@@ -1,0 +1,201 @@
+/* ==========================================================================
+   Rawabet (روابط) — Semantic Design Tokens
+   Authoritative runtime source for Light ("الورق الدافئ") & Dark ("حبر المساء").
+   Aligned with rawabet_prd.md (v1.2) Section 5 & design-system/MASTER.md.
+   Contrast mathematically verified against WCAG 2.2 AA (>= 4.5:1 text,
+   >= 3.0:1 interactive UI borders) and AAA (>= 7.0:1 primary reading body).
+   ========================================================================== */
+
+:root {
+  color-scheme: light;
+
+  /* Surfaces — Warm Editorial Paper */
+  --surface-canvas: #F9F7F2;    /* oklch(0.976 0.007 89)  - Main page background */
+  --surface-elevated: #FFFFFF;  /* oklch(1.000 0.000 0)   - Elevated panels, studio cards */
+  --surface-subtle: #F1EDE4;    /* oklch(0.947 0.013 87)  - Quotes, sources, studio sidebar */
+
+  /* Inks — Charcoal Ink & Warm Neutrals */
+  --ink-primary: #1C1917;       /* oklch(0.216 0.006 56)  - Headings & article prose (16.33:1 on canvas) */
+  --ink-secondary: #57534E;     /* oklch(0.444 0.010 74)  - Summaries, metadata, bylines (7.13:1 on canvas) */
+  --ink-muted: #6E6762;         /* oklch(0.519 0.012 58)  - Captions & minor margins; tuned from #78716C (5.19:1 canvas, 4.76:1 subtle) */
+  --ink-on-accent: var(--surface-canvas); /* Text on filled accent/status buttons (5.09:1+ AA) */
+
+  /* Borders */
+  --border-hairline: #E6E1D6;   /* oklch(0.911 0.016 86)  - 1px decorative editorial dividers */
+  --border-control: #8C857B;    /* oklch(0.620 0.017 77)  - Interactive form/UI borders (3.41:1 canvas, 3.12:1 subtle — WCAG 1.4.11) */
+
+  /* Brand & Semantic Accents (<= 5% screen budget for primary accent) */
+  --accent-primary: #B4462A;       /* oklch(0.539 0.149 35)  - Primary CTA, investigation badge, links; tuned from #B84A2E (5.09:1 canvas, 4.67:1 subtle) */
+  --accent-primary-hover: #9A3B23; /* oklch(0.481 0.133 35)  - Primary CTA hover (6.49:1 canvas) */
+  --accent-calm: #2F5D50;          /* oklch(0.441 0.056 173) - Calm success, autosave, balance indicators (7.00:1 canvas) */
+  --status-warning: #AD4F08;       /* oklch(0.538 0.142 49)  - In-review / changes-requested; tuned from #B45309 (5.03:1 canvas, 4.61:1 subtle) */
+  --status-danger: #991B1B;        /* oklch(0.444 0.161 27)  - Destructive actions & errors in Studio (7.76:1 canvas) */
+
+  /* Logo Signature Colors (Unified with locked #B4462A accent) */
+  --logo-ink: #1C1917;
+  --logo-fracture: #B4462A;
+
+  /* Typography Families (Max 2 families — Phase 1 Sign-Off Upgrade) */
+  --font-ui: "Alexandria", system-ui, -apple-system, "Segoe UI", Tahoma, sans-serif;
+  --font-article: "Amiri", Georgia, serif;
+  --font-editorial: var(--font-article);
+  --font-mono: ui-monospace, "Cascadia Code", "Segoe UI Mono", monospace;
+
+  /* Fluid & Static Arabic Type Scale */
+  --text-display: clamp(2rem, 1.35rem + 2.8vw, 3.25rem);
+  --text-h1: clamp(1.75rem, 1.25rem + 2vw, 2.5rem);
+  --text-h2: clamp(1.375rem, 1.15rem + 0.8vw, 1.75rem);
+  --text-h3: 1.25rem;
+  --text-article: clamp(1.125rem, 1.04rem + 0.35vw, 1.25rem);
+  --text-ui: 1rem;
+  --text-ui-studio: 0.9375rem;
+  --text-meta: 0.875rem;
+  --text-caption: 0.8125rem;
+
+  /* Line Heights */
+  --leading-display: 1.25;
+  --leading-h1: 1.3;
+  --leading-h2: 1.4;
+  --leading-h3: 1.45;
+  --leading-article: 1.9;
+  --leading-ui: 1.6;
+  --leading-meta: 1.5;
+  --leading-caption: 1.5;
+
+  /* Font Weights */
+  --weight-regular: 400;
+  --weight-medium: 500;
+  --weight-semibold: 600;
+  --weight-bold: 700;
+
+  /* Reading Measure */
+  --measure-article-min: 620px;
+  --measure-article-max: 680px;
+  --measure-studio-editor: 720px;
+
+  /* Strict 4px Spacing Scale */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-6: 24px;
+  --space-8: 32px;
+  --space-12: 48px;
+  --space-16: 64px;
+  --space-24: 96px;
+
+  /* Layout & Grid */
+  --container-max: 1240px;
+  --grid-columns: 12;
+  --grid-gutter-mobile: 16px;
+  --grid-gutter-desktop: 24px;
+  --nav-height: 64px;
+  --touch-target-min: 44px;
+  --control-height-public: 44px;
+  --control-height-studio: 36px;
+
+  /* Reference Breakpoints (for documentation / container queries / JS parity) */
+  --bp-sm: 480px;
+  --bp-md: 768px;
+  --bp-lg: 1024px;
+  --bp-xl: 1280px;
+
+  /* Role-Based Radii */
+  --radius-media: 4px;
+  --radius-control: 6px;
+  --radius-callout: 10px;
+  --radius-container: 12px;
+  --radius-pill: 9999px;
+
+  /* Elevation — Zero shadow on content cards; soft shadow on floating layers only */
+  --shadow-none: none;
+  --shadow-floating: 0 8px 24px rgba(28, 25, 23, 0.12);
+
+  /* Focus Ring */
+  --focus-ring-width: 2px;
+  --focus-ring-offset: 2px;
+  --focus-ring-color: var(--accent-primary);
+
+  /* Iconography */
+  --icon-size: 24px;
+  --icon-stroke: 1.5px;
+  --icon-stroke-active: 1.75px;
+
+  /* Calm Motion */
+  --motion-fast: 120ms;
+  --motion-logo: 180ms;
+  --motion-base: 200ms;
+  --motion-slow: 280ms;
+  --motion-ease: cubic-bezier(0.2, 0, 0, 1);
+}
+
+/* System Dark Fallback ("حبر المساء") when user has not forced light mode */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+
+    --surface-canvas: #161513;    /* oklch(0.196 0.004 85) */
+    --surface-elevated: #211F1C;  /* oklch(0.240 0.006 78) */
+    --surface-subtle: #1D1B18;    /* oklch(0.223 0.006 78) */
+
+    --ink-primary: #ECE8DF;       /* oklch(0.932 0.013 87)  - 14.92:1 on canvas */
+    --ink-secondary: #B5AFA6;     /* oklch(0.756 0.014 78)  - 8.38:1 on canvas */
+    --ink-muted: #969087;         /* oklch(0.656 0.015 78)  - 5.77:1 canvas, 5.19:1 elevated, 5.43:1 subtle */
+    --ink-on-accent: var(--surface-canvas);
+
+    --border-hairline: #2E2B26;   /* oklch(0.290 0.010 81) */
+    --border-control: #6F6A61;    /* oklch(0.526 0.015 82)  - 3.40:1 canvas, 3.06:1 elevated */
+
+    --accent-primary: #DF7559;       /* oklch(0.678 0.139 36)  - 5.93:1 canvas, 5.34:1 elevated */
+    --accent-primary-hover: #E98C73; /* oklch(0.732 0.120 36)  - 7.35:1 canvas, 6.63:1 elevated */
+    --accent-calm: #5DA691;          /* oklch(0.671 0.080 173) - 6.37:1 canvas, 5.74:1 elevated */
+    --status-warning: #E59A3E;       /* oklch(0.745 0.138 68)  - 7.84:1 canvas, 7.06:1 elevated */
+    --status-danger: #E56B6F;        /* oklch(0.675 0.152 20)  - 5.79:1 canvas, 5.22:1 elevated */
+
+    --logo-ink: #ECE8DF;
+    --logo-fracture: #DF7559;
+
+    --shadow-floating: 0 8px 24px rgba(0, 0, 0, 0.45);
+  }
+}
+
+/* Explicit Dark Theme Override ("حبر المساء") */
+:root[data-theme="dark"],
+[data-theme="dark"] {
+  color-scheme: dark;
+
+  --surface-canvas: #161513;
+  --surface-elevated: #211F1C;
+  --surface-subtle: #1D1B18;
+
+  --ink-primary: #ECE8DF;
+  --ink-secondary: #B5AFA6;
+  --ink-muted: #969087;
+  --ink-on-accent: var(--surface-canvas);
+
+  --border-hairline: #2E2B26;
+  --border-control: #6F6A61;
+
+  --accent-primary: #DF7559;
+  --accent-primary-hover: #E98C73;
+  --accent-calm: #5DA691;
+  --status-warning: #E59A3E;
+  --status-danger: #E56B6F;
+
+  --logo-ink: #ECE8DF;
+  --logo-fracture: #DF7559;
+
+  --shadow-floating: 0 8px 24px rgba(0, 0, 0, 0.45);
+}
+
+/* Respect user motion preferences globally */
+@media (prefers-reduced-motion: reduce) {
+  :root,
+  [data-theme="dark"],
+  [data-theme="light"] {
+    --motion-fast: 0.01ms;
+    --motion-logo: 0.01ms;
+    --motion-base: 0.01ms;
+    --motion-slow: 0.01ms;
+  }
+}

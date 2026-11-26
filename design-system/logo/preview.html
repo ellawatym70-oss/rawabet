@@ -1,0 +1,493 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>معاينة شعار روابط — Rawabet Orthogonal Mark Audit</title>
+  <style>
+    :root {
+      --paper-bg: #F9F7F2;
+      --paper-elevated: #FFFFFF;
+      --paper-subtle: #F1EDE4;
+      --paper-ink: #1C1917;
+      --paper-muted: #57534E;
+      --paper-border: #E6E1D6;
+
+      --dark-bg: #161513;
+      --dark-elevated: #211F1C;
+      --dark-ink: #ECE8DF;
+      --dark-muted: #B5AFA6;
+      --dark-border: #2E2B26;
+
+      --terracotta: #B4462A;
+      --terracotta-dark: #DF7559;
+      --font-ui: "IBM Plex Sans Arabic", "Noto Sans Arabic", "Segoe UI", Tahoma, sans-serif;
+      --font-mono: ui-monospace, "Cascadia Code", "Segoe UI Mono", monospace;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      padding: 32px 20px 64px;
+      background-color: var(--paper-subtle);
+      color: var(--paper-ink);
+      font-family: var(--font-ui);
+      line-height: 1.6;
+    }
+
+    main {
+      max-width: 1120px;
+      margin-inline: auto;
+      display: grid;
+      gap: 32px;
+    }
+
+    code {
+      font-family: var(--font-mono);
+      font-size: 0.88em;
+      padding: 1px 6px;
+      border-radius: 4px;
+      direction: ltr;
+      unicode-bidi: isolate;
+      background-color: rgba(28, 25, 23, 0.08);
+    }
+
+    .panel--dark code,
+    .lockup-card--dark code {
+      background-color: rgba(236, 232, 223, 0.12);
+    }
+
+    header.page-head {
+      border-block-end: 1px solid var(--paper-border);
+      padding-block-end: 16px;
+    }
+
+    header.page-head h1 {
+      margin: 0 0 8px;
+      font-size: 1.75rem;
+      font-weight: 700;
+    }
+
+    header.page-head p {
+      margin: 0;
+      color: var(--paper-muted);
+      font-size: 0.9375rem;
+    }
+
+    .surface-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(340px, 1fr));
+      gap: 24px;
+    }
+
+    .panel {
+      border-radius: 10px;
+      padding: 28px;
+      border: 1px solid;
+    }
+
+    .panel--light {
+      background-color: var(--paper-bg);
+      color: var(--paper-ink);
+      border-color: var(--paper-border);
+    }
+
+    .panel--dark {
+      background-color: var(--dark-bg);
+      color: var(--dark-ink);
+      border-color: var(--dark-border);
+    }
+
+    .panel__title {
+      margin: 0 0 6px;
+      font-size: 1.125rem;
+      font-weight: 700;
+    }
+
+    .panel__sub {
+      margin: 0 0 24px;
+      font-size: 0.875rem;
+    }
+
+    .panel--light .panel__sub {
+      color: var(--paper-muted);
+    }
+
+    .panel--dark .panel__sub {
+      color: var(--dark-muted);
+    }
+
+    .variant-block + .variant-block {
+      margin-block-start: 28px;
+      padding-block-start: 24px;
+      border-block-start: 1px solid;
+    }
+
+    .panel--light .variant-block + .variant-block {
+      border-color: var(--paper-border);
+    }
+
+    .panel--dark .variant-block + .variant-block {
+      border-color: var(--dark-border);
+    }
+
+    .variant-label {
+      margin: 0 0 16px;
+      font-size: 0.875rem;
+      font-weight: 600;
+    }
+
+    .size-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: flex-end;
+      gap: 24px;
+    }
+
+    .size-item {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .size-frame {
+      display: grid;
+      place-items: center;
+      border: 1px dashed;
+      border-radius: 4px;
+      padding: 6px;
+    }
+
+    .panel--light .size-frame {
+      border-color: rgba(28, 25, 23, 0.16);
+    }
+
+    .panel--dark .size-frame {
+      border-color: rgba(236, 232, 223, 0.2);
+    }
+
+    .size-tag {
+      font-size: 0.75rem;
+      font-variant-numeric: tabular-nums;
+      opacity: 0.8;
+    }
+
+    .lockup-section {
+      display: grid;
+      gap: 20px;
+    }
+
+    .lockup-card {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 24px;
+      padding: 24px 28px;
+      border-radius: 10px;
+      border: 1px solid;
+    }
+
+    .lockup-card--light {
+      background-color: var(--paper-bg);
+      color: var(--paper-ink);
+      border-color: var(--paper-border);
+    }
+
+    .lockup-card--dark {
+      background-color: var(--dark-bg);
+      color: var(--dark-ink);
+      border-color: var(--dark-border);
+    }
+
+    .app-tiles-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: flex-end;
+      gap: 24px;
+    }
+
+    .app-tile-item {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .app-tile {
+      display: grid;
+      place-items: center;
+      background-color: #161513;
+      border: 1px solid #2E2B26;
+    }
+
+    .app-tile--lg {
+      width: 96px;
+      height: 96px;
+      border-radius: 22px;
+    }
+
+    .app-tile--md {
+      width: 64px;
+      height: 64px;
+      border-radius: 14px;
+    }
+
+    .app-tile--sm {
+      width: 44px;
+      height: 44px;
+      border-radius: 10px;
+    }
+
+    .app-tile--favicon {
+      width: 32px;
+      height: 32px;
+      border-radius: 7px;
+    }
+
+    /* RTL horizontal lockup: icon to the RIGHT of wordmark (first in RTL flex flow) */
+    .brand-lockup {
+      display: inline-flex;
+      align-items: center;
+      gap: 12px;
+      padding: 10px 14px;
+      border: 1px dashed rgba(180, 70, 42, 0.38);
+      border-radius: 6px;
+    }
+
+    .brand-lockup--compact {
+      gap: 8px;
+      padding: 6px 10px;
+    }
+
+    .brand-wordmark {
+      font-weight: 700;
+      letter-spacing: 0;
+      line-height: 1;
+    }
+
+    .brand-wordmark--header {
+      font-size: 1.75rem;
+    }
+
+    .brand-wordmark--compact {
+      font-size: 1.125rem;
+    }
+
+    .brand-tagline {
+      display: block;
+      margin-block-start: 4px;
+      font-size: 0.75rem;
+      font-weight: 500;
+      opacity: 0.78;
+    }
+
+    .hover-demo {
+      display: inline-flex;
+      align-items: center;
+      gap: 12px;
+      text-decoration: none;
+      color: inherit;
+      padding: 6px 10px;
+      border-radius: 6px;
+    }
+
+    .hover-demo:focus-visible {
+      outline: 2px solid var(--terracotta);
+      outline-offset: 2px;
+    }
+
+    .hover-demo .fracture-group {
+      transition: transform 180ms cubic-bezier(0.2, 0, 0, 1);
+    }
+
+    .hover-demo:hover .fracture-group,
+    .hover-demo:focus-visible .fracture-group {
+      transform: translateX(1.5px);
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .hover-demo .fracture-group {
+        transition: none;
+      }
+      .hover-demo:hover .fracture-group,
+      .hover-demo:focus-visible .fracture-group {
+        transform: none;
+      }
+    }
+
+    .note {
+      font-size: 0.8125rem;
+      margin: 14px 0 0;
+      opacity: 0.82;
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <header class="page-head">
+      <h1>معاينة الشعار المتجهي لمنصة «روابط» — التشابك المتعامد (<code dir="ltr">0° / 90°</code>)</h1>
+      <p>فحص بصري للأيقونة المتجهية المتعامدة (<code dir="ltr">rawabet-mark.svg</code> و<code dir="ltr">rawabet-mark-mono.svg</code>) بالأحجام <code dir="ltr">16px</code> و<code dir="ltr">24px</code> و<code dir="ltr">32px</code> و<code dir="ltr">48px</code> و<code dir="ltr">64px</code> على خلفيتي الورق الدافئ (<code dir="ltr">#F9F7F2</code>) وحبر المساء (<code dir="ltr">#161513</code>)، مع معاينة أيقونة التطبيق والتموضع الأفقي (<code dir="ltr">RTL</code>).</p>
+    </header>
+
+    <section class="surface-grid" aria-label="اختبار الأحجام والخلفيات">
+      <!-- LIGHT SURFACE -->
+      <article class="panel panel--light">
+        <h2 class="panel__title">الوضع الفاتح — الورق الدافئ (<code dir="ltr">#F9F7F2</code>)</h2>
+        <p class="panel__sub">حلقة أفقية سليمة (<code dir="ltr">#1C1917</code>) + حلقة عمودية طينية مكسورة داخلياً (<code dir="ltr">#B4462A</code>) وأحادية (<code dir="ltr">currentColor</code>)</p>
+
+        <div class="variant-block">
+          <h3 class="variant-label"><code dir="ltr">rawabet-mark.svg</code> (ملف مستقل عبر <code dir="ltr">&lt;img&gt;</code>)</h3>
+          <div class="size-row">
+            <div class="size-item"><div class="size-frame"><img src="./rawabet-mark.svg" width="16" height="16" alt="16px" /></div><span class="size-tag">16px</span></div>
+            <div class="size-item"><div class="size-frame"><img src="./rawabet-mark.svg" width="24" height="24" alt="24px" /></div><span class="size-tag">24px</span></div>
+            <div class="size-item"><div class="size-frame"><img src="./rawabet-mark.svg" width="32" height="32" alt="32px" /></div><span class="size-tag">32px</span></div>
+            <div class="size-item"><div class="size-frame"><img src="./rawabet-mark.svg" width="48" height="48" alt="48px" /></div><span class="size-tag">48px</span></div>
+            <div class="size-item"><div class="size-frame"><img src="./rawabet-mark.svg" width="64" height="64" alt="64px" /></div><span class="size-tag">64px</span></div>
+          </div>
+        </div>
+
+        <div class="variant-block">
+          <h3 class="variant-label"><code dir="ltr">rawabet-mark-mono.svg</code> (<code dir="ltr">currentColor</code> = <code dir="ltr">#1C1917</code> مع فجوة فصل للتقاطع)</h3>
+          <div class="size-row" style="color: #1C1917;">
+            <div class="size-item"><div class="size-frame"><svg viewBox="0 0 64 64" width="16" height="16" fill="none" aria-hidden="true"><path d="M 38.40 28.85 A 9 9 0 0 1 29.5 36.5 H 18.5 A 9 9 0 0 1 18.5 18.5 H 25.95" stroke="currentColor" stroke-width="6.8" stroke-linecap="round"/><path d="M 34.5 21.2 V 20 A 10 10 0 0 1 54.5 20 V 44 A 10 10 0 0 1 34.5 44" stroke="currentColor" stroke-width="6.8" stroke-linecap="round"/></svg></div><span class="size-tag">16px</span></div>
+            <div class="size-item"><div class="size-frame"><svg viewBox="0 0 64 64" width="24" height="24" fill="none" aria-hidden="true"><path d="M 38.40 28.85 A 9 9 0 0 1 29.5 36.5 H 18.5 A 9 9 0 0 1 18.5 18.5 H 25.95" stroke="currentColor" stroke-width="6.8" stroke-linecap="round"/><path d="M 34.5 21.2 V 20 A 10 10 0 0 1 54.5 20 V 44 A 10 10 0 0 1 34.5 44" stroke="currentColor" stroke-width="6.8" stroke-linecap="round"/></svg></div><span class="size-tag">24px</span></div>
+            <div class="size-item"><div class="size-frame"><svg viewBox="0 0 64 64" width="32" height="32" fill="none" aria-hidden="true"><path d="M 38.40 28.85 A 9 9 0 0 1 29.5 36.5 H 18.5 A 9 9 0 0 1 18.5 18.5 H 25.95" stroke="currentColor" stroke-width="6.8" stroke-linecap="round"/><path d="M 34.5 21.2 V 20 A 10 10 0 0 1 54.5 20 V 44 A 10 10 0 0 1 34.5 44" stroke="currentColor" stroke-width="6.8" stroke-linecap="round"/></svg></div><span class="size-tag">32px</span></div>
+            <div class="size-item"><div class="size-frame"><svg viewBox="0 0 64 64" width="48" height="48" fill="none" aria-hidden="true"><path d="M 38.40 28.85 A 9 9 0 0 1 29.5 36.5 H 18.5 A 9 9 0 0 1 18.5 18.5 H 25.95" stroke="currentColor" stroke-width="6.8" stroke-linecap="round"/><path d="M 34.5 21.2 V 20 A 10 10 0 0 1 54.5 20 V 44 A 10 10 0 0 1 34.5 44" stroke="currentColor" stroke-width="6.8" stroke-linecap="round"/></svg></div><span class="size-tag">48px</span></div>
+            <div class="size-item"><div class="size-frame"><svg viewBox="0 0 64 64" width="64" height="64" fill="none" aria-hidden="true"><path d="M 38.40 28.85 A 9 9 0 0 1 29.5 36.5 H 18.5 A 9 9 0 0 1 18.5 18.5 H 25.95" stroke="currentColor" stroke-width="6.8" stroke-linecap="round"/><path d="M 34.5 21.2 V 20 A 10 10 0 0 1 54.5 20 V 44 A 10 10 0 0 1 34.5 44" stroke="currentColor" stroke-width="6.8" stroke-linecap="round"/></svg></div><span class="size-tag">64px</span></div>
+          </div>
+        </div>
+      </article>
+
+      <!-- DARK SURFACE -->
+      <article class="panel panel--dark">
+        <h2 class="panel__title">الوضع الداكن — حبر المساء (<code dir="ltr">#161513</code>)</h2>
+        <p class="panel__sub">نسخة الوضع الداكن (<code dir="ltr">#ECE8DF</code> + <code dir="ltr">#DF7559</code>) و<code dir="ltr">rawabet-mark-mono.svg</code> (<code dir="ltr">currentColor</code> = <code dir="ltr">#ECE8DF</code>)</p>
+
+        <div class="variant-block">
+          <h3 class="variant-label">الشعار بتوكنز الوضع الداكن (<code dir="ltr">--logo-ink</code> / <code dir="ltr">--logo-fracture</code>)</h3>
+          <div class="size-row">
+            <div class="size-item"><div class="size-frame"><svg viewBox="0 0 64 64" width="16" height="16" fill="none" aria-hidden="true"><rect x="9.5" y="18.5" width="29" height="18" rx="9" stroke="#ECE8DF" stroke-width="6.8"/><path d="M 34.5 21.2 V 20 A 10 10 0 0 1 54.5 20 V 44 A 10 10 0 0 1 34.5 44" stroke="#DF7559" stroke-width="6.8" stroke-linecap="round"/></svg></div><span class="size-tag">16px</span></div>
+            <div class="size-item"><div class="size-frame"><svg viewBox="0 0 64 64" width="24" height="24" fill="none" aria-hidden="true"><rect x="9.5" y="18.5" width="29" height="18" rx="9" stroke="#ECE8DF" stroke-width="6.8"/><path d="M 34.5 21.2 V 20 A 10 10 0 0 1 54.5 20 V 44 A 10 10 0 0 1 34.5 44" stroke="#DF7559" stroke-width="6.8" stroke-linecap="round"/></svg></div><span class="size-tag">24px</span></div>
+            <div class="size-item"><div class="size-frame"><svg viewBox="0 0 64 64" width="32" height="32" fill="none" aria-hidden="true"><rect x="9.5" y="18.5" width="29" height="18" rx="9" stroke="#ECE8DF" stroke-width="6.8"/><path d="M 34.5 21.2 V 20 A 10 10 0 0 1 54.5 20 V 44 A 10 10 0 0 1 34.5 44" stroke="#DF7559" stroke-width="6.8" stroke-linecap="round"/></svg></div><span class="size-tag">32px</span></div>
+            <div class="size-item"><div class="size-frame"><svg viewBox="0 0 64 64" width="48" height="48" fill="none" aria-hidden="true"><rect x="9.5" y="18.5" width="29" height="18" rx="9" stroke="#ECE8DF" stroke-width="6.8"/><path d="M 34.5 21.2 V 20 A 10 10 0 0 1 54.5 20 V 44 A 10 10 0 0 1 34.5 44" stroke="#DF7559" stroke-width="6.8" stroke-linecap="round"/></svg></div><span class="size-tag">48px</span></div>
+            <div class="size-item"><div class="size-frame"><svg viewBox="0 0 64 64" width="64" height="64" fill="none" aria-hidden="true"><rect x="9.5" y="18.5" width="29" height="18" rx="9" stroke="#ECE8DF" stroke-width="6.8"/><path d="M 34.5 21.2 V 20 A 10 10 0 0 1 54.5 20 V 44 A 10 10 0 0 1 34.5 44" stroke="#DF7559" stroke-width="6.8" stroke-linecap="round"/></svg></div><span class="size-tag">64px</span></div>
+          </div>
+          <p class="note">ملاحظة: يقرأ <code dir="ltr">rawabet-mark.svg</code> توكنز <code dir="ltr">--logo-ink</code> و<code dir="ltr">--logo-fracture</code> مع احتياطي الفاتح (<code dir="ltr">#1C1917</code> و<code dir="ltr">#B4462A</code>)، وتُستخدم النسخة الأحادية <code dir="ltr">rawabet-mark-mono.svg</code> للطباعة والأيقونات أحادية الحبر.</p>
+        </div>
+
+        <div class="variant-block">
+          <h3 class="variant-label"><code dir="ltr">rawabet-mark-mono.svg</code> (<code dir="ltr">currentColor</code> = <code dir="ltr">#ECE8DF</code>)</h3>
+          <div class="size-row" style="color: #ECE8DF;">
+            <div class="size-item"><div class="size-frame"><svg viewBox="0 0 64 64" width="16" height="16" fill="none" aria-hidden="true"><path d="M 38.40 28.85 A 9 9 0 0 1 29.5 36.5 H 18.5 A 9 9 0 0 1 18.5 18.5 H 25.95" stroke="currentColor" stroke-width="6.8" stroke-linecap="round"/><path d="M 34.5 21.2 V 20 A 10 10 0 0 1 54.5 20 V 44 A 10 10 0 0 1 34.5 44" stroke="currentColor" stroke-width="6.8" stroke-linecap="round"/></svg></div><span class="size-tag">16px</span></div>
+            <div class="size-item"><div class="size-frame"><svg viewBox="0 0 64 64" width="24" height="24" fill="none" aria-hidden="true"><path d="M 38.40 28.85 A 9 9 0 0 1 29.5 36.5 H 18.5 A 9 9 0 0 1 18.5 18.5 H 25.95" stroke="currentColor" stroke-width="6.8" stroke-linecap="round"/><path d="M 34.5 21.2 V 20 A 10 10 0 0 1 54.5 20 V 44 A 10 10 0 0 1 34.5 44" stroke="currentColor" stroke-width="6.8" stroke-linecap="round"/></svg></div><span class="size-tag">24px</span></div>
+            <div class="size-item"><div class="size-frame"><svg viewBox="0 0 64 64" width="32" height="32" fill="none" aria-hidden="true"><path d="M 38.40 28.85 A 9 9 0 0 1 29.5 36.5 H 18.5 A 9 9 0 0 1 18.5 18.5 H 25.95" stroke="currentColor" stroke-width="6.8" stroke-linecap="round"/><path d="M 34.5 21.2 V 20 A 10 10 0 0 1 54.5 20 V 44 A 10 10 0 0 1 34.5 44" stroke="currentColor" stroke-width="6.8" stroke-linecap="round"/></svg></div><span class="size-tag">32px</span></div>
+            <div class="size-item"><div class="size-frame"><svg viewBox="0 0 64 64" width="48" height="48" fill="none" aria-hidden="true"><path d="M 38.40 28.85 A 9 9 0 0 1 29.5 36.5 H 18.5 A 9 9 0 0 1 18.5 18.5 H 25.95" stroke="currentColor" stroke-width="6.8" stroke-linecap="round"/><path d="M 34.5 21.2 V 20 A 10 10 0 0 1 54.5 20 V 44 A 10 10 0 0 1 34.5 44" stroke="currentColor" stroke-width="6.8" stroke-linecap="round"/></svg></div><span class="size-tag">48px</span></div>
+            <div class="size-item"><div class="size-frame"><svg viewBox="0 0 64 64" width="64" height="64" fill="none" aria-hidden="true"><path d="M 38.40 28.85 A 9 9 0 0 1 29.5 36.5 H 18.5 A 9 9 0 0 1 18.5 18.5 H 25.95" stroke="currentColor" stroke-width="6.8" stroke-linecap="round"/><path d="M 34.5 21.2 V 20 A 10 10 0 0 1 54.5 20 V 44 A 10 10 0 0 1 34.5 44" stroke="currentColor" stroke-width="6.8" stroke-linecap="round"/></svg></div><span class="size-tag">64px</span></div>
+          </div>
+        </div>
+      </article>
+    </section>
+
+    <!-- APP ICON ROUNDED SQUARE TILE PREVIEW -->
+    <section class="panel panel--light" aria-label="معاينة أيقونة التطبيق">
+      <h2 class="panel__title">معاينة أيقونة التطبيق والمفضلة (<code dir="ltr">App Icon Rounded Square Tile</code>)</h2>
+      <p class="panel__sub">مربع دائري الحواف بلون حبر المساء (<code dir="ltr">#161513</code>) مع الحلقة السليمة (<code dir="ltr">#ECE8DF</code>) والحلقة العمودية المكسورة (<code dir="ltr">#DF7559</code>).</p>
+      <div class="app-tiles-row">
+        <div class="app-tile-item">
+          <div class="app-tile app-tile--lg">
+            <svg viewBox="0 0 64 64" width="64" height="64" fill="none" aria-hidden="true"><rect x="9.5" y="18.5" width="29" height="18" rx="9" stroke="#ECE8DF" stroke-width="6.8"/><path d="M 34.5 21.2 V 20 A 10 10 0 0 1 54.5 20 V 44 A 10 10 0 0 1 34.5 44" stroke="#DF7559" stroke-width="6.8" stroke-linecap="round"/></svg>
+          </div>
+          <span class="size-tag">96px Tile</span>
+        </div>
+        <div class="app-tile-item">
+          <div class="app-tile app-tile--md">
+            <svg viewBox="0 0 64 64" width="44" height="44" fill="none" aria-hidden="true"><rect x="9.5" y="18.5" width="29" height="18" rx="9" stroke="#ECE8DF" stroke-width="6.8"/><path d="M 34.5 21.2 V 20 A 10 10 0 0 1 54.5 20 V 44 A 10 10 0 0 1 34.5 44" stroke="#DF7559" stroke-width="6.8" stroke-linecap="round"/></svg>
+          </div>
+          <span class="size-tag">64px Tile</span>
+        </div>
+        <div class="app-tile-item">
+          <div class="app-tile app-tile--sm">
+            <svg viewBox="0 0 64 64" width="30" height="30" fill="none" aria-hidden="true"><rect x="9.5" y="18.5" width="29" height="18" rx="9" stroke="#ECE8DF" stroke-width="6.8"/><path d="M 34.5 21.2 V 20 A 10 10 0 0 1 54.5 20 V 44 A 10 10 0 0 1 34.5 44" stroke="#DF7559" stroke-width="6.8" stroke-linecap="round"/></svg>
+          </div>
+          <span class="size-tag">44px Tile</span>
+        </div>
+        <div class="app-tile-item">
+          <div class="app-tile app-tile--favicon">
+            <svg viewBox="0 0 64 64" width="22" height="22" fill="none" aria-hidden="true"><rect x="9.5" y="18.5" width="29" height="18" rx="9" stroke="#ECE8DF" stroke-width="6.8"/><path d="M 34.5 21.2 V 20 A 10 10 0 0 1 54.5 20 V 44 A 10 10 0 0 1 34.5 44" stroke="#DF7559" stroke-width="6.8" stroke-linecap="round"/></svg>
+          </div>
+          <span class="size-tag">32px Favicon</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- RTL HORIZONTAL LOCKUP PREVIEW -->
+    <section class="lockup-section" aria-label="معاينة التموضع الأفقي العربي">
+      <div class="lockup-card lockup-card--light">
+        <div>
+          <h2 class="panel__title">التموضع الأفقي القياسي (<code dir="ltr">RTL</code> — الأيقونة يمين الاسم)</h2>
+          <p class="panel__sub" style="margin-bottom: 12px;">الإطار المتقطع يوضح المسافة الآمنة (ارتفاع حرف الألف تقريباً) وتناسب سماكة الخط. مرّر المؤشر لاختبار حركة الترويسة (<code dir="ltr">180ms</code>).</p>
+          <a href="#preview" class="hover-demo" aria-label="روابط — معاينة حركة الترويسة">
+            <span class="brand-lockup">
+              <svg viewBox="0 0 64 64" width="36" height="36" fill="none" aria-hidden="true">
+                <rect x="9.5" y="18.5" width="29" height="18" rx="9" stroke="#1C1917" stroke-width="6.8" />
+                <g class="fracture-group">
+                  <path d="M 34.5 21.2 V 20 A 10 10 0 0 1 54.5 20 V 44 A 10 10 0 0 1 34.5 44" stroke="#B4462A" stroke-width="6.8" stroke-linecap="round" />
+                </g>
+              </svg>
+              <span>
+                <span class="brand-wordmark brand-wordmark--header">روابط</span>
+                <span class="brand-tagline">ما الذي انقطع؟</span>
+              </span>
+            </span>
+          </a>
+        </div>
+
+        <div>
+          <p class="variant-label" style="margin-bottom: 8px;">الحجم المضغوط (<code dir="ltr">96px</code> عرض كلي / أيقونة <code dir="ltr">24px</code>)</p>
+          <span class="brand-lockup brand-lockup--compact">
+            <img src="./rawabet-mark.svg" width="24" height="24" alt="" />
+            <span class="brand-wordmark brand-wordmark--compact">روابط</span>
+          </span>
+        </div>
+      </div>
+
+      <div class="lockup-card lockup-card--dark">
+        <div>
+          <h2 class="panel__title">التموضع الأفقي على الوضع الداكن (<code dir="ltr">#161513</code>)</h2>
+          <p class="panel__sub" style="margin-bottom: 12px;">تطبيق <code dir="ltr">--logo-ink</code> (<code dir="ltr">#ECE8DF</code>) و<code dir="ltr">--logo-fracture</code> (<code dir="ltr">#DF7559</code>)</p>
+          <a href="#preview-dark" class="hover-demo" aria-label="روابط — معاينة الوضع الداكن">
+            <span class="brand-lockup">
+              <svg viewBox="0 0 64 64" width="36" height="36" fill="none" aria-hidden="true">
+                <rect x="9.5" y="18.5" width="29" height="18" rx="9" stroke="#ECE8DF" stroke-width="6.8" />
+                <g class="fracture-group">
+                  <path d="M 34.5 21.2 V 20 A 10 10 0 0 1 54.5 20 V 44 A 10 10 0 0 1 34.5 44" stroke="#DF7559" stroke-width="6.8" stroke-linecap="round" />
+                </g>
+              </svg>
+              <span>
+                <span class="brand-wordmark brand-wordmark--header">روابط</span>
+                <span class="brand-tagline">ما الذي انقطع؟</span>
+              </span>
+            </span>
+          </a>
+        </div>
+
+        <div>
+          <p class="variant-label" style="margin-bottom: 8px;">النسخة الأحادية على الداكن (<code dir="ltr">currentColor</code>)</p>
+          <span class="brand-lockup brand-lockup--compact" style="color: #ECE8DF;">
+            <svg viewBox="0 0 64 64" width="24" height="24" fill="none" aria-hidden="true">
+              <path d="M 38.40 28.85 A 9 9 0 0 1 29.5 36.5 H 18.5 A 9 9 0 0 1 18.5 18.5 H 25.95" stroke="currentColor" stroke-width="6.8" stroke-linecap="round" />
+              <path d="M 34.5 21.2 V 20 A 10 10 0 0 1 54.5 20 V 44 A 10 10 0 0 1 34.5 44" stroke="currentColor" stroke-width="6.8" stroke-linecap="round" />
+            </svg>
+            <span class="brand-wordmark brand-wordmark--compact">روابط</span>
+          </span>
+        </div>
+      </div>
+    </section>
+  </main>
+</body>
+</html>

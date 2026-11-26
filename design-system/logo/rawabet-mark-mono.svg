@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" fill="none" role="img" aria-label="شعار روابط أحادي اللون">
+  <title>روابط — الرابط المكسور (نسخة أحادية اللون)</title>
+  <!-- Link 1 (left, horizontal): intact ring with subtle weave gap where Link 2 crosses in front -->
+  <path
+    d="M 38.40 28.85 A 9 9 0 0 1 29.5 36.5 H 18.5 A 9 9 0 0 1 18.5 18.5 H 25.95"
+    stroke="currentColor"
+    stroke-width="6.8"
+    stroke-linecap="round"
+  />
+  <!-- Link 2 (right, vertical): unbroken outer loop with inner-left fracture -->
+  <path
+    d="M 34.5 21.2 V 20 A 10 10 0 0 1 54.5 20 V 44 A 10 10 0 0 1 34.5 44"
+    stroke="currentColor"
+    stroke-width="6.8"
+    stroke-linecap="round"
+  />
+</svg>

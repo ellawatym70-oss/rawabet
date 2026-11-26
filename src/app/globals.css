@@ -1,0 +1,122 @@
+@import "tailwindcss";
+@import "../../design-system/tokens.css";
+
+@theme inline {
+  /* Semantic Colors */
+  --color-surface-canvas: var(--surface-canvas);
+  --color-surface-elevated: var(--surface-elevated);
+  --color-surface-subtle: var(--surface-subtle);
+
+  --color-ink-primary: var(--ink-primary);
+  --color-ink-secondary: var(--ink-secondary);
+  --color-ink-muted: var(--ink-muted);
+  --color-ink-on-accent: var(--ink-on-accent);
+
+  --color-border-hairline: var(--border-hairline);
+  --color-border-control: var(--border-control);
+
+  --color-accent-primary: var(--accent-primary);
+  --color-accent-primary-hover: var(--accent-primary-hover);
+  --color-accent-calm: var(--accent-calm);
+  --color-status-warning: var(--status-warning);
+  --color-status-danger: var(--status-danger);
+
+  --color-logo-ink: var(--logo-ink);
+  --color-logo-fracture: var(--logo-fracture);
+
+  /* Typography */
+  --font-sans: var(--font-ui);
+  --font-article: var(--font-article);
+  --font-editorial: var(--font-article);
+  --font-mono: var(--font-mono);
+
+  /* Role-Based Radii */
+  --radius-media: var(--radius-media);
+  --radius-control: var(--radius-control);
+  --radius-callout: var(--radius-callout);
+  --radius-container: var(--radius-container);
+  --radius-pill: var(--radius-pill);
+
+  /* Elevation */
+  --shadow-none: var(--shadow-none);
+  --shadow-floating: var(--shadow-floating);
+
+  /* Calm Motion */
+  --ease-calm: var(--motion-ease);
+  --transition-duration-fast: var(--motion-fast);
+  --transition-duration-logo: var(--motion-logo);
+  --transition-duration-base: var(--motion-base);
+  --transition-duration-slow: var(--motion-slow);
+}
+
+:root {
+  --backdrop-scrim: rgba(28, 25, 23, 0.48);
+  --media-scrim: linear-gradient(
+    to top,
+    rgba(22, 21, 19, 0.88) 0%,
+    rgba(22, 21, 19, 0.42) 55%,
+    rgba(22, 21, 19, 0.14) 100%
+  );
+  --media-overlay-ink: #F9F7F2;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --backdrop-scrim: rgba(10, 9, 8, 0.68);
+  }
+}
+
+:root[data-theme="dark"],
+[data-theme="dark"] {
+  --backdrop-scrim: rgba(10, 9, 8, 0.68);
+}
+
+@layer base {
+  html {
+    overflow-x: clip;
+  }
+
+  body {
+    background-color: var(--surface-canvas);
+    color: var(--ink-primary);
+    font-family: var(--font-ui);
+    line-height: var(--leading-ui);
+    text-align: start;
+    overflow-x: clip;
+  }
+
+  ::selection {
+    background-color: var(--accent-primary);
+    color: var(--ink-on-accent);
+  }
+
+  :focus-visible {
+    outline: var(--focus-ring-width) solid var(--focus-ring-color);
+    outline-offset: var(--focus-ring-offset);
+  }
+}
+
+.rawabet-brand-fracture {
+  transition: transform var(--motion-logo) var(--motion-ease);
+}
+
+.group:hover .rawabet-brand-fracture,
+.group:focus-visible .rawabet-brand-fracture {
+  transform: translateX(-1.5px);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+
+  .group:hover .rawabet-brand-fracture,
+  .group:focus-visible .rawabet-brand-fracture {
+    transform: none;
+  }
+}
