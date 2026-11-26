@@ -19,6 +19,7 @@ import {
 } from "@/lib/editorial/helpers";
 import {
   evaluatePublishChecklist,
+  type GateTypeDataLike,
   type PublishChecklistResult,
 } from "@/lib/editorial/publish-gate";
 import type { ArticleRevisionItem, ReviewNoteItem } from "@/lib/editorial/types";
@@ -259,11 +260,16 @@ export async function transitionArticleStatusAction(
       title: existing.title,
       excerpt: existing.excerpt,
       type: existing.type,
-      axisIds,
       contentText: existing.content_text,
       contentJson: existing.content_json,
       coverMediaId: existing.cover_media_id,
       coverAltText,
+      typeData:
+        existing.type_data &&
+        typeof existing.type_data === "object" &&
+        !Array.isArray(existing.type_data)
+          ? (existing.type_data as GateTypeDataLike)
+          : {},
       sources: (sources ?? []).map((s) => ({ title: s.title, url: s.url })),
       factsReviewed: existing.facts_reviewed,
       hasAuthor: (authors?.length ?? 0) > 0 || Boolean(existing.created_by),

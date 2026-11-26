@@ -15,6 +15,7 @@ export interface AttentionArticleRow {
   status: EditorialArticleStatus;
   updated_at: string;
   scheduled_at: string | null;
+  is_demo?: boolean;
 }
 
 function formatStudioDate(iso: string): string {
@@ -34,12 +35,19 @@ const COLUMNS: DataTableColumn<AttentionArticleRow>[] = [
     key: "title",
     header: "عنوان المادة",
     cell: (row) => (
-      <Link
-        href={`/studio/articles/${row.id}`}
-        className="font-medium text-ink-primary transition-colors duration-[var(--motion-fast)] hover:text-accent-primary"
-      >
-        <bdi>{row.title}</bdi>
-      </Link>
+      <div className="flex flex-wrap items-center gap-2">
+        <Link
+          href={`/studio/articles/${row.id}`}
+          className="font-medium text-ink-primary transition-colors duration-[var(--motion-fast)] hover:text-accent-primary"
+        >
+          <bdi>{row.title}</bdi>
+        </Link>
+        {row.is_demo ? (
+          <span className="inline-flex items-center rounded-[var(--radius-pill)] border border-border-hairline bg-surface-subtle px-2 py-0.5 text-[length:var(--text-caption)] text-ink-secondary">
+            تجريبي
+          </span>
+        ) : null}
+      </div>
     ),
   },
   {
@@ -64,8 +72,12 @@ const COLUMNS: DataTableColumn<AttentionArticleRow>[] = [
 
 export function StudioAttentionTable({
   rows,
+  emptyTitle = "لا مواد تحتاج انتباهاً الآن",
+  emptyDescription = "عند إرسال مسودة للمراجعة أو طلب تعديل أو جدولة مادة ستظهر هنا مباشرة.",
 }: {
   rows: AttentionArticleRow[];
+  emptyTitle?: string;
+  emptyDescription?: string;
 }) {
   return (
     <DataTable
@@ -73,8 +85,8 @@ export function StudioAttentionTable({
       columns={COLUMNS}
       rows={rows}
       getRowId={(row) => row.id}
-      emptyTitle="لا مواد تحتاج انتباهاً الآن"
-      emptyDescription="عند إرسال مسودة للمراجعة أو طلب تعديل أو جدولة مادة ستظهر هنا مباشرة."
+      emptyTitle={emptyTitle}
+      emptyDescription={emptyDescription}
     />
   );
 }

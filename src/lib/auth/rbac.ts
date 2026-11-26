@@ -163,6 +163,31 @@ export function canArchiveOrUnpublish(
   return profile.role === "admin" || profile.role === "editor_in_chief";
 }
 
+export function canDeleteArticle(
+  profile: EditorialProfile | null | undefined,
+  articleCreatedBy: string,
+  articleStatus: ArticleStatus
+): boolean {
+  if (!canAccessStudio(profile)) return false;
+  if (profile.role === "admin" || profile.role === "editor_in_chief") {
+    return true;
+  }
+  if (profile.role === "writer") {
+    return (
+      profile.id === articleCreatedBy &&
+      (articleStatus === "pitch" || articleStatus === "draft")
+    );
+  }
+  return false;
+}
+
+export function canManageDemoContent(
+  profile: EditorialProfile | null | undefined
+): boolean {
+  if (!canAccessStudio(profile)) return false;
+  return profile.role === "admin" || profile.role === "editor_in_chief";
+}
+
 export function canRecordPublicCorrection(
   profile: EditorialProfile | null | undefined
 ): boolean {

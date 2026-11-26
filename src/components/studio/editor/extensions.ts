@@ -4,13 +4,21 @@ import Placeholder from "@tiptap/extension-placeholder";
 import { ReactNodeViewRenderer } from "@tiptap/react";
 import StarterKit from "@tiptap/starter-kit";
 import {
+  CalloutBoxNodeView,
+  ChapterBreakNodeView,
+  DataChartNodeView,
   EditorialDividerNodeView,
   EditorialImageNodeView,
   PullStatNodeView,
   QANodeView,
+  RelatedArticleNodeView,
+  TimelineNodeView,
   YouTubeNodeView,
 } from "./NodeViews";
 
+/**
+ * Legacy `image` node extended for backward compatibility with existing drafts.
+ */
 export const EditorialImageExtension = ImageExtension.extend({
   addAttributes() {
     return {
@@ -20,10 +28,204 @@ export const EditorialImageExtension = ImageExtension.extend({
       credit: { default: "" },
       focalX: { default: 0.5 },
       focalY: { default: 0.5 },
+      layout: { default: "standard" },
     };
   },
   addNodeView() {
     return ReactNodeViewRenderer(EditorialImageNodeView);
+  },
+});
+
+/**
+ * Primary upgraded `editorialImage` node supporting inline caption,
+ * photographer/source credit, alt text editing, and standard/wide layout.
+ */
+export const EditorialImageBlockExtension = Node.create({
+  name: "editorialImage",
+  group: "block",
+  atom: true,
+  draggable: true,
+
+  addAttributes() {
+    return {
+      mediaId: { default: null },
+      src: { default: "" },
+      alt: { default: "" },
+      caption: { default: "" },
+      credit: { default: "" },
+      focalX: { default: 0.5 },
+      focalY: { default: 0.5 },
+      layout: { default: "standard" },
+    };
+  },
+
+  parseHTML() {
+    return [{ tag: "figure[data-rawabet-image]" }];
+  },
+
+  renderHTML({ HTMLAttributes }) {
+    return [
+      "figure",
+      mergeAttributes(HTMLAttributes, { "data-rawabet-image": "true" }),
+    ];
+  },
+
+  addNodeView() {
+    return ReactNodeViewRenderer(EditorialImageNodeView);
+  },
+});
+
+export const ChapterBreakExtension = Node.create({
+  name: "chapterBreak",
+  group: "block",
+  atom: true,
+  draggable: true,
+
+  addAttributes() {
+    return {
+      label: { default: "" },
+      title: { default: "" },
+    };
+  },
+
+  parseHTML() {
+    return [{ tag: "div[data-rawabet-chapter]" }];
+  },
+
+  renderHTML({ HTMLAttributes }) {
+    return [
+      "div",
+      mergeAttributes(HTMLAttributes, { "data-rawabet-chapter": "true" }),
+    ];
+  },
+
+  addNodeView() {
+    return ReactNodeViewRenderer(ChapterBreakNodeView);
+  },
+});
+
+export const CalloutBoxExtension = Node.create({
+  name: "calloutBox",
+  group: "block",
+  atom: true,
+  draggable: true,
+
+  addAttributes() {
+    return {
+      variant: { default: "context" },
+      title: { default: "" },
+      body: { default: "" },
+      sourceLabel: { default: "" },
+      sourceUrl: { default: "" },
+    };
+  },
+
+  parseHTML() {
+    return [{ tag: "aside[data-rawabet-callout]" }];
+  },
+
+  renderHTML({ HTMLAttributes }) {
+    return [
+      "aside",
+      mergeAttributes(HTMLAttributes, { "data-rawabet-callout": "true" }),
+    ];
+  },
+
+  addNodeView() {
+    return ReactNodeViewRenderer(CalloutBoxNodeView);
+  },
+});
+
+export const TimelineBlockExtension = Node.create({
+  name: "timelineBlock",
+  group: "block",
+  atom: true,
+  draggable: true,
+
+  addAttributes() {
+    return {
+      title: { default: "" },
+      items: { default: [] },
+    };
+  },
+
+  parseHTML() {
+    return [{ tag: "section[data-rawabet-timeline]" }];
+  },
+
+  renderHTML({ HTMLAttributes }) {
+    return [
+      "section",
+      mergeAttributes(HTMLAttributes, { "data-rawabet-timeline": "true" }),
+    ];
+  },
+
+  addNodeView() {
+    return ReactNodeViewRenderer(TimelineNodeView);
+  },
+});
+
+export const DataChartBlockExtension = Node.create({
+  name: "dataChartBlock",
+  group: "block",
+  atom: true,
+  draggable: true,
+
+  addAttributes() {
+    return {
+      title: { default: "" },
+      chartType: { default: "bar" },
+      unit: { default: "" },
+      sourceName: { default: "" },
+      sourceUrl: { default: "" },
+      rows: { default: [] },
+    };
+  },
+
+  parseHTML() {
+    return [{ tag: "figure[data-rawabet-chart]" }];
+  },
+
+  renderHTML({ HTMLAttributes }) {
+    return [
+      "figure",
+      mergeAttributes(HTMLAttributes, { "data-rawabet-chart": "true" }),
+    ];
+  },
+
+  addNodeView() {
+    return ReactNodeViewRenderer(DataChartNodeView);
+  },
+});
+
+export const RelatedArticleBlockExtension = Node.create({
+  name: "relatedArticleBlock",
+  group: "block",
+  atom: true,
+  draggable: true,
+
+  addAttributes() {
+    return {
+      articleId: { default: "" },
+      slug: { default: "" },
+      title: { default: "" },
+      type: { default: "article" },
+    };
+  },
+
+  parseHTML() {
+    return [{ tag: "aside[data-rawabet-related]" }];
+  },
+
+  renderHTML({ HTMLAttributes }) {
+    return [
+      "aside",
+      mergeAttributes(HTMLAttributes, { "data-rawabet-related": "true" }),
+    ];
+  },
+
+  addNodeView() {
+    return ReactNodeViewRenderer(RelatedArticleNodeView);
   },
 });
 
@@ -166,6 +368,12 @@ export function buildEditorialExtensions() {
       inline: false,
       allowBase64: false,
     }),
+    EditorialImageBlockExtension,
+    ChapterBreakExtension,
+    CalloutBoxExtension,
+    TimelineBlockExtension,
+    DataChartBlockExtension,
+    RelatedArticleBlockExtension,
     YouTubeBlockExtension,
     PullStatBlockExtension,
     QABlockExtension,

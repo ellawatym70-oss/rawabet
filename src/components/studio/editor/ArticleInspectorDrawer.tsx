@@ -11,6 +11,7 @@ import {
   Smartphone,
   Tablet,
   Trash2,
+  UserPlus,
   X,
 } from "lucide-react";
 import {
@@ -26,21 +27,25 @@ import { Textarea } from "@/components/ui/Textarea";
 import { generateEditorialSlug } from "@/lib/editorial/helpers";
 import type { PublishChecklistResult } from "@/lib/editorial/publish-gate";
 import {
+  AUTHOR_ROLE_LABELS,
   getMediaPublicUrl,
   SOURCE_KIND_LABELS,
   type ArticleRevisionItem,
   type ArticleSeoMeta,
   type ArticleSourceInput,
   type ArticleTypeData,
+  type AuthorAssignment,
+  type AuthorRole,
+  type EditorialTeamOption,
   type MediaAssetRow,
   type ReviewNoteItem,
   type SourceKind,
   type TaxonomyAngle,
-  type TaxonomyAxis,
 } from "@/lib/editorial/types";
 import { MediaPickerModal } from "../MediaPickerModal";
 import { ReadOnlyArticleRenderer } from "./ReadOnlyArticleRenderer";
 import { ReviewInspectorPanel } from "./ReviewInspectorPanel";
+import { TypeFieldsSection } from "./TypeFieldsSection";
 
 export type InspectorTabKey =
   | "editorial"
@@ -53,17 +58,19 @@ export interface ArticleInspectorProps {
   activeTab: InspectorTabKey;
   onTabChange: (tab: InspectorTabKey) => void;
   editable: boolean;
+  canSwitchType: boolean;
   articleId: string | null;
   status: EditorialArticleStatus;
-  axes: TaxonomyAxis[];
   angles: TaxonomyAngle[];
+  teamMembers: EditorialTeamOption[];
   type: EditorialArticleType;
+  kicker: string;
   title: string;
   subtitle: string;
   excerpt: string;
   slug: string;
   readingTimeMin: number;
-  axisIds: string[];
+  authors: AuthorAssignment[];
   angleIds: string[];
   tags: string[];
   coverMedia: MediaAssetRow | null;
@@ -90,10 +97,11 @@ export interface ArticleInspectorProps {
   restoringRevisionId: string | null;
   onRestoreRevision: (revisionId: string) => Promise<void>;
   onChangeType: (next: EditorialArticleType) => void;
+  onChangeKicker: (next: string) => void;
   onChangeSubtitle: (next: string) => void;
   onChangeExcerpt: (next: string) => void;
   onChangeSlug: (next: string) => void;
-  onToggleAxis: (axisId: string) => void;
+  onChangeAuthors: (next: AuthorAssignment[]) => void;
   onToggleAngle: (angleId: string) => void;
   onChangeTags: (tags: string[]) => void;
   onChangeCoverMedia: (media: MediaAssetRow | null) => void;
@@ -115,17 +123,19 @@ export function ArticleInspectorDrawer(props: ArticleInspectorProps) {
     activeTab,
     onTabChange,
     editable,
+    canSwitchType,
     articleId,
     status,
-    axes,
     angles,
+    teamMembers,
     type,
+    kicker,
     title,
     subtitle,
     excerpt,
     slug,
     readingTimeMin,
-    axisIds,
+    authors,
     angleIds,
     tags,
     coverMedia,
@@ -153,10 +163,18 @@ export function ArticleInspectorDrawer(props: ArticleInspectorProps) {
   const openNotesCount = reviewNotes.filter((n) => n.status === "open").length;
 
   const [tagDraft, setTagDraft] = useState("");
+  const [highlightDraft, setHighlightDraft] = useState("");
+  const [selectedTeamMemberId, setSelectedTeamMemberId] = useState("");
+  const [selectedAuthorRole, setSelectedAuthorRole] =
+    useState<AuthorRole>("co_author");
   const [coverPickerOpen, setCoverPickerOpen] = useState(false);
   const [previewDevice, setPreviewDevice] = useState<
     "mobile" | "tablet" | "desktop"
   >("desktop");
+
+  const highlights = Array.isArray(typeData.highlights)
+    ? typeData.highlights
+    : [];
 
   function addTagFromDraft() {
     const clean = tagDraft.trim();
@@ -165,6 +183,39 @@ export function ArticleInspectorDrawer(props: ArticleInspectorProps) {
       props.onChangeTags([...tags, clean]);
     }
     setTagDraft("");
+  }
+
+  function addHighlightFromDraft() {
+    const clean = highlightDraft.trim();
+    if (!clean) return;
+    props.onChangeTypeData({ highlights: [...highlights, clean] });
+    setHighlightDraft("");
+  }
+
+  function addAuthorContribution() {
+    if (!selectedTeamMemberId) return;
+    const member = teamMembers.find((m) => m.id === selectedTeamMemberId);
+    if (!member) return;
+    if (authors.some((a) => a.user_id === member.id)) {
+      props.onChangeAuthors(
+        authors.map((a) =>
+          a.user_id === member.id
+            ? { ...a, author_role: selectedAuthorRole }
+            : a
+        )
+      );
+    } else {
+      props.onChangeAuthors([
+        ...authors,
+        {
+          user_id: member.id,
+          full_name: member.full_name,
+          author_role: selectedAuthorRole,
+          sort_order: authors.length,
+        },
+      ]);
+    }
+    setSelectedTeamMemberId("");
   }
 
   function addEmptySource() {
@@ -206,11 +257,6 @@ export function ArticleInspectorDrawer(props: ArticleInspectorProps) {
     );
   }
 
-  const axisNameMap = new Map(axes.map((a) => [a.id, a.name]));
-  const selectedAxisNames = axisIds
-    .map((id) => axisNameMap.get(id))
-    .filter((v): v is string => Boolean(v));
-
   const previewWidthClass =
     previewDevice === "mobile"
       ? "max-w-[390px]"
@@ -225,12 +271,21 @@ export function ArticleInspectorDrawer(props: ArticleInspectorProps) {
     subtitle.trim() ||
     "ملخص المادة يظهر هنا عند مشاركة الرابط.";
 
+  const resolvedAuthorByline =
+    authors.length > 0
+      ? authors
+          .filter((a) => a.author_role !== "fact_checker")
+          .map((a) => a.full_name)
+          .filter(Boolean)
+          .join("، ") || authorName
+      : authorName;
+
   return (
     <aside
       aria-label="لوحة خصائص المادة"
       className="rounded-[var(--radius-container)] border border-border-hairline bg-surface-elevated"
     >
-      {/* 4 Tabs */}
+      {/* 5 Tabs */}
       <div
         role="tablist"
         aria-label="أقسام خصائص المادة"
@@ -272,11 +327,11 @@ export function ArticleInspectorDrawer(props: ArticleInspectorProps) {
         {activeTab === "editorial" ? (
           <div className="space-y-5">
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-              <FormField htmlFor="article-type-select" label="نوع المادة">
+              <FormField htmlFor="article-type-select" label="القسم الصحفي">
                 <Select
                   id="article-type-select"
                   density="studio"
-                  disabled={!editable}
+                  disabled={!editable || !canSwitchType}
                   value={type}
                   onChange={(e) =>
                     props.onChangeType(e.target.value as EditorialArticleType)
@@ -302,6 +357,21 @@ export function ArticleInspectorDrawer(props: ArticleInspectorProps) {
               </div>
             </div>
 
+            <FormField
+              htmlFor="article-kicker"
+              label="الوسم الافتتاحي فوق العنوان (Kicker)"
+              hint="كلمة أو جملة موجزة تمهّد للقصة أو الملف (اختياري)."
+            >
+              <Input
+                id="article-kicker"
+                density="studio"
+                disabled={!editable}
+                value={kicker}
+                onChange={(e) => props.onChangeKicker(e.target.value)}
+                placeholder="مثال: متابعة خاصة · تحقيق ميداني"
+              />
+            </FormField>
+
             <FormField htmlFor="article-subtitle" label="العنوان الفرعي">
               <Input
                 id="article-subtitle"
@@ -324,6 +394,65 @@ export function ArticleInspectorDrawer(props: ArticleInspectorProps) {
                 placeholder="ملخص من سطرين يوضح جوهر المادة دون إثارة"
               />
             </FormField>
+
+            {/* Highlights (أبرز النقاط) */}
+            <div className="space-y-2 border-t border-border-hairline pt-4">
+              <span className="block text-[length:var(--text-meta)] font-medium text-ink-primary">
+                أبرز النقاط (اختياري)
+              </span>
+              {editable ? (
+                <div className="flex gap-2">
+                  <Input
+                    density="studio"
+                    value={highlightDraft}
+                    onChange={(e) => setHighlightDraft(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter") {
+                        e.preventDefault();
+                        addHighlightFromDraft();
+                      }
+                    }}
+                    placeholder="أضف نقطة خلاصة ثم اضغط إدخال"
+                    aria-label="إضافة نقطة بارزة"
+                  />
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    size="studio"
+                    onClick={addHighlightFromDraft}
+                  >
+                    إضافة
+                  </Button>
+                </div>
+              ) : null}
+
+              {highlights.length > 0 ? (
+                <ul className="space-y-1.5 pt-1">
+                  {highlights.map((item, idx) => (
+                    <li
+                      key={`${item}-${idx}`}
+                      className="flex items-center justify-between gap-2 rounded-[var(--radius-control)] border border-border-hairline bg-surface-subtle px-3 py-1.5 text-[length:var(--text-caption)] text-ink-primary"
+                    >
+                      <span>{item}</span>
+                      {editable ? (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            props.onChangeTypeData({
+                              highlights: highlights.filter((_, i) => i !== idx),
+                            })
+                          }
+                          aria-label="حذف النقطة"
+                          className="text-ink-muted hover:text-status-danger"
+                        >
+                          <X size={13} aria-hidden="true" />
+                        </button>
+                      ) : null}
+                    </li>
+                  ))}
+                </ul>
+              ) : null}
+            </div>
 
             <FormField htmlFor="article-slug" label="الرابط المخصص (Slug)">
               <div className="flex gap-2">
@@ -421,81 +550,164 @@ export function ArticleInspectorDrawer(props: ArticleInspectorProps) {
               )}
             </div>
 
-            {/* Axes */}
-            <fieldset className="space-y-2 border-t border-border-hairline pt-4">
-              <legend className="text-[length:var(--text-meta)] font-medium text-ink-primary">
-                المحاور
-              </legend>
-              <div className="flex flex-wrap gap-2 pt-1">
-                {axes.map((ax) => {
-                  const checked = axisIds.includes(ax.id);
-                  return (
-                    <label
-                      key={ax.id}
-                      className={`inline-flex cursor-pointer items-center gap-2 rounded-[var(--radius-control)] border px-3 py-1.5 text-[length:var(--text-caption)] font-medium ${
-                        checked
-                          ? "border-accent-primary bg-surface-subtle text-ink-primary"
-                          : "border-border-hairline bg-surface-canvas text-ink-secondary"
-                      }`}
-                    >
-                      <input
-                        type="checkbox"
-                        disabled={!editable}
-                        checked={checked}
-                        onChange={() => props.onToggleAxis(ax.id)}
-                        className="h-4 w-4 accent-accent-primary"
-                      />
-                      <span>{ax.name}</span>
-                    </label>
-                  );
-                })}
-              </div>
-            </fieldset>
+            {/* Type-Specific Custom Fields */}
+            <TypeFieldsSection
+              type={type}
+              typeData={typeData}
+              editable={editable}
+              onChangeTypeData={props.onChangeTypeData}
+            />
 
-            {/* Angles */}
-            <fieldset className="space-y-2 border-t border-border-hairline pt-4">
-              <legend className="text-[length:var(--text-meta)] font-medium text-ink-primary">
-                الزوايا
-              </legend>
-              <div className="grid grid-cols-1 gap-1.5 pt-1 sm:grid-cols-2">
-                {angles.map((angle) => {
-                  const checked = angleIds.includes(angle.id);
-                  return (
-                    <label
-                      key={angle.id}
-                      className="inline-flex cursor-pointer items-center gap-2 rounded-[var(--radius-control)] px-2 py-1 text-[length:var(--text-caption)] text-ink-secondary hover:bg-surface-subtle"
-                    >
-                      <input
-                        type="checkbox"
-                        disabled={!editable}
-                        checked={checked}
-                        onChange={() => props.onToggleAngle(angle.id)}
-                        className="h-4 w-4 accent-accent-primary"
-                      />
-                      <span>{angle.name}</span>
-                    </label>
-                  );
-                })}
+            {/* Multi-Contributor Attribution (article_authors) */}
+            <div className="space-y-3 border-t border-border-hairline pt-4">
+              <div className="flex items-center gap-2">
+                <UserPlus
+                  size={15}
+                  strokeWidth={1.5}
+                  className="text-ink-secondary"
+                  aria-hidden="true"
+                />
+                <span className="text-[length:var(--text-meta)] font-semibold text-ink-primary">
+                  فريق العمل والمساهمون
+                </span>
               </div>
-            </fieldset>
 
-            {/* Tags */}
+              {editable && teamMembers.length > 0 ? (
+                <div className="grid grid-cols-1 gap-2 sm:grid-cols-12">
+                  <Select
+                    id="add-author-select"
+                    density="studio"
+                    value={selectedTeamMemberId}
+                    onChange={(e) => setSelectedTeamMemberId(e.target.value)}
+                    aria-label="اختيار عضو فريق"
+                    className="sm:col-span-6"
+                  >
+                    <option value="">اختر كاتباً أو مدقّقاً...</option>
+                    {teamMembers.map((m) => (
+                      <option key={m.id} value={m.id}>
+                        {m.full_name}
+                      </option>
+                    ))}
+                  </Select>
+
+                  <Select
+                    id="add-author-role"
+                    density="studio"
+                    value={selectedAuthorRole}
+                    onChange={(e) =>
+                      setSelectedAuthorRole(e.target.value as AuthorRole)
+                    }
+                    aria-label="دور المساهم"
+                    className="sm:col-span-4"
+                  >
+                    {(Object.keys(AUTHOR_ROLE_LABELS) as AuthorRole[]).map(
+                      (rk) => (
+                        <option key={rk} value={rk}>
+                          {AUTHOR_ROLE_LABELS[rk]}
+                        </option>
+                      )
+                    )}
+                  </Select>
+
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    size="studio"
+                    disabled={!selectedTeamMemberId}
+                    onClick={addAuthorContribution}
+                    className="sm:col-span-2"
+                  >
+                    إضافة
+                  </Button>
+                </div>
+              ) : null}
+
+              {authors.length > 0 ? (
+                <ul className="space-y-1.5">
+                  {authors.map((a, idx) => (
+                    <li
+                      key={a.user_id}
+                      className="flex items-center justify-between gap-2 rounded-[var(--radius-control)] border border-border-hairline bg-surface-subtle px-3 py-2 text-[length:var(--text-caption)]"
+                    >
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="font-medium text-ink-primary">
+                          {a.full_name || "عضو تحرير"}
+                        </span>
+                        <span className="rounded-[var(--radius-pill)] border border-border-hairline bg-surface-elevated px-2 py-0.5 text-ink-secondary">
+                          {AUTHOR_ROLE_LABELS[a.author_role]}
+                        </span>
+                      </div>
+
+                      {editable && authors.length > 1 ? (
+                        <button
+                          type="button"
+                          aria-label="إزالة المساهم"
+                          onClick={() =>
+                            props.onChangeAuthors(
+                              authors
+                                .filter((_, i) => i !== idx)
+                                .map((item, i) => ({ ...item, sort_order: i }))
+                            )
+                          }
+                          className="text-ink-muted hover:text-status-danger"
+                        >
+                          <X size={14} aria-hidden="true" />
+                        </button>
+                      ) : null}
+                    </li>
+                  ))}
+                </ul>
+              ) : null}
+            </div>
+
+            {/* Optional Topics (Angles) */}
             <div className="space-y-2 border-t border-border-hairline pt-4">
-              <FormField htmlFor="article-tag-input" label="الوسوم">
+              <FormField
+                htmlFor="article-angles-list"
+                label="الموضوعات الدلالية (اختيارية)"
+                hint="تساعد القرّاء في الاكتشاف والتصفية دون أن تكون شرطاً للنشر."
+              >
+                <div id="article-angles-list" className="flex flex-wrap gap-1.5 pt-1">
+                  {angles.map((ang) => {
+                    const checked = angleIds.includes(ang.id);
+                    return (
+                      <button
+                        key={ang.id}
+                        type="button"
+                        disabled={!editable}
+                        onClick={() => props.onToggleAngle(ang.id)}
+                        aria-pressed={checked}
+                        className={`min-h-[32px] rounded-[var(--radius-pill)] border px-3 text-[length:var(--text-caption)] transition-colors duration-[var(--motion-fast)] ${
+                          checked
+                            ? "border-accent-primary bg-surface-subtle font-medium text-accent-primary"
+                            : "border-border-hairline bg-surface-canvas text-ink-secondary hover:text-ink-primary"
+                        }`}
+                      >
+                        {ang.name}
+                      </button>
+                    );
+                  })}
+                </div>
+              </FormField>
+            </div>
+
+            {/* Optional Free-form Tags */}
+            <div className="space-y-2 border-t border-border-hairline pt-4">
+              <FormField htmlFor="article-tag-draft" label="الوسوم المفتوحة (اختيارية)">
                 <div className="flex gap-2">
                   <Input
-                    id="article-tag-input"
+                    id="article-tag-draft"
                     density="studio"
                     disabled={!editable}
                     value={tagDraft}
                     onChange={(e) => setTagDraft(e.target.value)}
                     onKeyDown={(e) => {
-                      if (e.key === "Enter" || e.key === "،" || e.key === ",") {
+                      if (e.key === "Enter") {
                         e.preventDefault();
                         addTagFromDraft();
                       }
                     }}
-                    placeholder="أضف وسماً واضغط Enter"
+                    placeholder="اكتب وسماً واضغط Enter"
                   />
                   {editable ? (
                     <Button
@@ -535,196 +747,6 @@ export function ArticleInspectorDrawer(props: ArticleInspectorProps) {
                 </div>
               ) : null}
             </div>
-
-            {/* Dynamic Type-Specific Fields (type_data) */}
-            {type !== "article" ? (
-              <div className="space-y-3 border-t border-border-hairline pt-4">
-                <p className="text-[length:var(--text-meta)] font-semibold text-ink-primary">
-                  حقول {ARTICLE_TYPE_META[type].label} المخصّصة
-                </p>
-
-                {type === "news" ? (
-                  <>
-                    <FormField htmlFor="td-source-name" label="مصدر الخبر">
-                      <Input
-                        id="td-source-name"
-                        density="studio"
-                        disabled={!editable}
-                        value={typeData.source_name ?? ""}
-                        onChange={(e) =>
-                          props.onChangeTypeData({ source_name: e.target.value })
-                        }
-                      />
-                    </FormField>
-                    <FormField htmlFor="td-location" label="المكان">
-                      <Input
-                        id="td-location"
-                        density="studio"
-                        disabled={!editable}
-                        value={typeData.location ?? ""}
-                        onChange={(e) =>
-                          props.onChangeTypeData({ location: e.target.value })
-                        }
-                      />
-                    </FormField>
-                  </>
-                ) : null}
-
-                {type === "investigation" ? (
-                  <>
-                    <FormField htmlFor="td-question" label="سؤال التحقيق">
-                      <Input
-                        id="td-question"
-                        density="studio"
-                        disabled={!editable}
-                        value={typeData.question ?? ""}
-                        onChange={(e) =>
-                          props.onChangeTypeData({ question: e.target.value })
-                        }
-                      />
-                    </FormField>
-                    <FormField
-                      htmlFor="td-methodology"
-                      label="المنهجية (ماذا فحصنا؟)"
-                    >
-                      <Textarea
-                        id="td-methodology"
-                        density="studio"
-                        rows={3}
-                        disabled={!editable}
-                        value={typeData.methodology ?? ""}
-                        onChange={(e) =>
-                          props.onChangeTypeData({ methodology: e.target.value })
-                        }
-                      />
-                    </FormField>
-                    <FormField htmlFor="td-started-at" label="تاريخ بدء التحقيق">
-                      <Input
-                        id="td-started-at"
-                        type="date"
-                        density="studio"
-                        disabled={!editable}
-                        value={typeData.started_at ?? ""}
-                        onChange={(e) =>
-                          props.onChangeTypeData({ started_at: e.target.value })
-                        }
-                      />
-                    </FormField>
-                  </>
-                ) : null}
-
-                {type === "interview" ? (
-                  <>
-                    <FormField htmlFor="td-guest-name" label="اسم الضيف">
-                      <Input
-                        id="td-guest-name"
-                        density="studio"
-                        disabled={!editable}
-                        value={typeData.guest_name ?? ""}
-                        onChange={(e) =>
-                          props.onChangeTypeData({ guest_name: e.target.value })
-                        }
-                      />
-                    </FormField>
-                    <FormField htmlFor="td-guest-role" label="الصفة / المنصب">
-                      <Input
-                        id="td-guest-role"
-                        density="studio"
-                        disabled={!editable}
-                        value={typeData.guest_role ?? ""}
-                        onChange={(e) =>
-                          props.onChangeTypeData({ guest_role: e.target.value })
-                        }
-                      />
-                    </FormField>
-                    <FormField htmlFor="td-guest-bio" label="نبذة الضيف">
-                      <Textarea
-                        id="td-guest-bio"
-                        density="studio"
-                        rows={2}
-                        disabled={!editable}
-                        value={typeData.guest_bio ?? ""}
-                        onChange={(e) =>
-                          props.onChangeTypeData({ guest_bio: e.target.value })
-                        }
-                      />
-                    </FormField>
-                    <FormField htmlFor="td-interview-date" label="تاريخ الحوار">
-                      <Input
-                        id="td-interview-date"
-                        type="date"
-                        density="studio"
-                        disabled={!editable}
-                        value={typeData.interview_date ?? ""}
-                        onChange={(e) =>
-                          props.onChangeTypeData({
-                            interview_date: e.target.value,
-                          })
-                        }
-                      />
-                    </FormField>
-                  </>
-                ) : null}
-
-                {type === "story" ? (
-                  <>
-                    <FormField htmlFor="td-narrator" label="الراوي / الشخصية">
-                      <Input
-                        id="td-narrator"
-                        density="studio"
-                        disabled={!editable}
-                        value={typeData.narrator ?? ""}
-                        onChange={(e) =>
-                          props.onChangeTypeData({ narrator: e.target.value })
-                        }
-                      />
-                    </FormField>
-                    <FormField htmlFor="td-duration" label="المدة الزمنية">
-                      <Input
-                        id="td-duration"
-                        density="studio"
-                        disabled={!editable}
-                        value={typeData.duration ?? ""}
-                        onChange={(e) =>
-                          props.onChangeTypeData({ duration: e.target.value })
-                        }
-                        placeholder="مثال: 7 أيام دون هاتف ذكي"
-                      />
-                    </FormField>
-                  </>
-                ) : null}
-
-                {type === "data_report" ? (
-                  <>
-                    <FormField htmlFor="td-data-source" label="مصدر البيانات">
-                      <Input
-                        id="td-data-source"
-                        density="studio"
-                        disabled={!editable}
-                        value={typeData.data_source ?? ""}
-                        onChange={(e) =>
-                          props.onChangeTypeData({ data_source: e.target.value })
-                        }
-                      />
-                    </FormField>
-                    <FormField htmlFor="td-collected-at" label="تاريخ الجمع">
-                      <Input
-                        id="td-collected-at"
-                        type="date"
-                        density="studio"
-                        disabled={!editable}
-                        value={typeData.collected_at ?? ""}
-                        onChange={(e) =>
-                          props.onChangeTypeData({
-                            collected_at: e.target.value,
-                          })
-                        }
-                      />
-                    </FormField>
-                  </>
-                ) : null}
-              </div>
-            ) : null}
           </div>
         ) : null}
 
@@ -908,7 +930,7 @@ export function ArticleInspectorDrawer(props: ArticleInspectorProps) {
 
                       <FormField
                         htmlFor={`src-note-${idx}`}
-                        label="ملاحظة منهجية (اختياري)"
+                        label="ملاحظة توثيقية"
                         className="sm:col-span-2"
                       >
                         <Input
@@ -919,6 +941,7 @@ export function ArticleInspectorDrawer(props: ArticleInspectorProps) {
                           onChange={(e) =>
                             updateSourceAt(idx, { note: e.target.value })
                           }
+                          placeholder="رقم الصفحة أو السياق المقتبس"
                         />
                       </FormField>
                     </div>
@@ -929,33 +952,32 @@ export function ArticleInspectorDrawer(props: ArticleInspectorProps) {
           </div>
         ) : null}
 
-        {/* TAB 3: SEO & OPEN GRAPH */}
+        {/* TAB 3: SEO & SOCIAL PREVIEW */}
         {activeTab === "seo" ? (
           <div className="space-y-5">
             <FormField
-              htmlFor="seo-meta-title"
-              label="عنوان محركات البحث (Meta Title)"
-              hint="يوصى بأن يكون واضحاً وتحت 65 حرفاً."
+              htmlFor="seo-title"
+              label="عنوان الظهور في محركات البحث"
+              hint="اتركه فارغاً لاستخدام العنوان الرئيسي تلقائياً."
             >
               <Input
-                id="seo-meta-title"
+                id="seo-title"
                 density="studio"
                 disabled={!editable}
                 value={seoMeta.meta_title ?? ""}
                 onChange={(e) =>
                   props.onChangeSeoMeta({ meta_title: e.target.value })
                 }
-                placeholder={title || "عنوان المادة في نتائج البحث"}
+                placeholder={title || "عنوان المادة"}
               />
             </FormField>
 
             <FormField
-              htmlFor="seo-meta-desc"
-              label="الوصف التعريفي (Meta Description)"
-              hint="يوصى بأن يكون موجزاً وصادقاً بين 120 و160 حرفاً."
+              htmlFor="seo-desc"
+              label="الوصف التلخيصي للبحث والمشاركة (Meta / OG Description)"
             >
               <Textarea
-                id="seo-meta-desc"
+                id="seo-desc"
                 density="studio"
                 rows={3}
                 disabled={!editable}
@@ -963,28 +985,23 @@ export function ArticleInspectorDrawer(props: ArticleInspectorProps) {
                 onChange={(e) =>
                   props.onChangeSeoMeta({ meta_description: e.target.value })
                 }
-                placeholder={excerpt || "وصف المادة عند المشاركة في الشبكات"}
+                placeholder={excerpt || "وصف من سطرين يظهر عند المشاركة"}
               />
             </FormField>
 
-            {/* Open Graph Share Preview Card */}
             <div className="space-y-2 border-t border-border-hairline pt-4">
-              <p className="text-[length:var(--text-caption)] font-medium text-ink-secondary">
-                معاينة بطاقة المشاركة الاجتماعية (Open Graph)
-              </p>
-
-              <div className="overflow-hidden rounded-[var(--radius-callout)] border border-border-hairline bg-surface-canvas">
+              <span className="block text-[length:var(--text-caption)] font-medium text-ink-secondary">
+                معاينة بطاقة المشاركة (Open Graph)
+              </span>
+              <div className="overflow-hidden rounded-[var(--radius-callout)] border border-border-hairline bg-surface-subtle">
                 {coverMedia ? (
-                  <div className="relative aspect-[1.91/1] w-full border-b border-border-hairline bg-surface-subtle">
+                  <div className="relative aspect-[1.91/1] w-full bg-surface-canvas">
                     <Image
                       src={getMediaPublicUrl(coverMedia.storage_path)}
                       alt={coverMedia.alt_text}
                       fill
-                      sizes="420px"
+                      sizes="400px"
                       className="object-cover"
-                      style={{
-                        objectPosition: `${Math.round(coverMedia.focal_x * 100)}% ${Math.round(coverMedia.focal_y * 100)}%`,
-                      }}
                     />
                   </div>
                 ) : null}
@@ -1055,15 +1072,16 @@ export function ArticleInspectorDrawer(props: ArticleInspectorProps) {
             </div>
 
             <ReadOnlyArticleRenderer
+              kicker={kicker}
               title={title}
               subtitle={subtitle}
               type={type}
-              authorName={authorName}
+              authorName={resolvedAuthorByline}
               readingTimeMin={readingTimeMin}
               coverMedia={coverMedia}
+              typeData={typeData}
               contentJson={contentJson}
               sources={sources}
-              axisNames={selectedAxisNames}
               viewportWidthClass={previewWidthClass}
             />
           </div>

@@ -6,10 +6,15 @@ import { EditorContent, useEditor } from "@tiptap/react";
 import {
   BarChart2,
   Bold,
+  BookMarked,
+  BookOpenCheck,
+  ChevronDown,
+  Clock,
   Heading2,
   Heading3,
   Image as ImageIcon,
   Italic,
+  LineChart,
   Link2,
   List,
   ListOrdered,
@@ -17,9 +22,11 @@ import {
   Minus,
   Quote,
   Redo2,
+  SeparatorHorizontal,
   Undo2,
   Video,
 } from "lucide-react";
+import type { EditorialArticleType } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import { cn } from "@/lib/cn";
 import { MediaPickerModal } from "../MediaPickerModal";
@@ -30,11 +37,20 @@ import {
   YouTubeInsertModal,
 } from "./BlockInsertModals";
 import { buildEditorialExtensions } from "./extensions";
+import {
+  CalloutBoxInsertModal,
+  ChapterBreakInsertModal,
+  DataChartInsertModal,
+  RelatedArticleInsertModal,
+  TimelineInsertModal,
+} from "./NewsroomBlockModals";
 import { cleanPastedHtml } from "./paste-cleaner";
 
 export interface TipTapCanvasProps {
   initialContentJson: Record<string, unknown>;
   editable: boolean;
+  articleType: EditorialArticleType;
+  articleId?: string | null;
   onChangeJson: (json: Record<string, unknown>) => void;
 }
 
@@ -47,6 +63,18 @@ interface SlashState {
   left: number;
 }
 
+type BlockCommandId =
+  | "chapterBreak"
+  | "calloutBox"
+  | "timelineBlock"
+  | "dataChartBlock"
+  | "pullStat"
+  | "qa"
+  | "image"
+  | "youtube"
+  | "relatedArticle"
+  | "divider";
+
 interface SlashCommandItem {
   id: string;
   label: string;
@@ -55,9 +83,33 @@ interface SlashCommandItem {
   run: () => void;
 }
 
+const PRIORITY_BLOCKS_BY_TYPE: Record<EditorialArticleType, BlockCommandId[]> = {
+  investigation: [
+    "chapterBreak",
+    "calloutBox",
+    "timelineBlock",
+    "pullStat",
+    "image",
+    "relatedArticle",
+  ],
+  interview: ["qa", "youtube", "image", "relatedArticle", "calloutBox"],
+  data_report: [
+    "dataChartBlock",
+    "pullStat",
+    "calloutBox",
+    "image",
+    "relatedArticle",
+  ],
+  story: ["chapterBreak", "image", "calloutBox", "youtube", "divider"],
+  news: ["calloutBox", "image", "youtube", "relatedArticle", "pullStat"],
+  article: ["calloutBox", "image", "pullStat", "relatedArticle", "divider"],
+};
+
 export function TipTapCanvas({
   initialContentJson,
   editable,
+  articleType,
+  articleId,
   onChangeJson,
 }: TipTapCanvasProps) {
   const extensions = useMemo(() => buildEditorialExtensions(), []);
@@ -66,6 +118,13 @@ export function TipTapCanvas({
   const [youtubeModalOpen, setYoutubeModalOpen] = useState(false);
   const [statModalOpen, setStatModalOpen] = useState(false);
   const [qaModalOpen, setQaModalOpen] = useState(false);
+  const [chapterModalOpen, setChapterModalOpen] = useState(false);
+  const [calloutModalOpen, setCalloutModalOpen] = useState(false);
+  const [timelineModalOpen, setTimelineModalOpen] = useState(false);
+  const [chartModalOpen, setChartModalOpen] = useState(false);
+  const [relatedModalOpen, setRelatedModalOpen] = useState(false);
+  const [showAllBlocksRow, setShowAllBlocksRow] = useState(false);
+
   const [linkModalState, setLinkModalState] = useState<{
     open: boolean;
     initialUrl: string;
@@ -211,7 +270,99 @@ export function TipTapCanvas({
       .run();
   }
 
-  const allCommands: SlashCommandItem[] = [
+  const blockCatalog: Record<
+    BlockCommandId,
+    { label: string; slashLabel: string; keywords: string; Icon: typeof Heading2; run: () => void }
+  > = {
+    chapterBreak: {
+      label: "فصل",
+      slashLabel: "فاصل فصل تحريري (تحقيق/قصة)",
+      keywords: "فصل مشهد تحقيق يوميات chapter",
+      Icon: SeparatorHorizontal,
+      run: () => setChapterModalOpen(true),
+    },
+    calloutBox: {
+      label: "صندوق",
+      slashLabel: "صندوق صحفي (سياق/منهجية/حق الرد)",
+      keywords: "صندوق منهجية سياق وثيقة حق رد callout",
+      Icon: BookMarked,
+      run: () => setCalloutModalOpen(true),
+    },
+    timelineBlock: {
+      label: "خط زمني",
+      slashLabel: "خط زمني متسلسل (Timeline)",
+      keywords: "خط زمني تسلسل احداث timeline",
+      Icon: Clock,
+      run: () => setTimelineModalOpen(true),
+    },
+    dataChartBlock: {
+      label: "رسم بياني",
+      slashLabel: "رسم بياني + جدول بديل",
+      keywords: "رسم بياني بيانات جدول احصاء chart",
+      Icon: LineChart,
+      run: () => setChartModalOpen(true),
+    },
+    pullStat: {
+      label: "رقم + مصدر",
+      slashLabel: "رقم مهم + مصدر",
+      keywords: "رقم احصائية نسبة مصدر stat",
+      Icon: BarChart2,
+      run: () => setStatModalOpen(true),
+    },
+    qa: {
+      label: "سؤال وجواب",
+      slashLabel: "سؤال وجواب (للحوارات)",
+      keywords: "سؤال جواب حوار qa",
+      Icon: MessageSquareQuote,
+      run: () => setQaModalOpen(true),
+    },
+    image: {
+      label: "صورة بمصدر",
+      slashLabel: "صورة تحريرية بمصدر ووصف",
+      keywords: "صورة ميديا غلاف تصوير image",
+      Icon: ImageIcon,
+      run: () => setMediaModalOpen(true),
+    },
+    youtube: {
+      label: "يوتيوب",
+      slashLabel: "فيديو يوتيوب (Zero-Egress)",
+      keywords: "فيديو يوتيوب youtube مقطع",
+      Icon: Video,
+      run: () => setYoutubeModalOpen(true),
+    },
+    relatedArticle: {
+      label: "اقرأ أيضاً",
+      slashLabel: "إحالة مادة: اقرأ أيضاً في روابط",
+      keywords: "اقرا ايضا مادة ذات صلة ربط related",
+      Icon: BookOpenCheck,
+      run: () => setRelatedModalOpen(true),
+    },
+    divider: {
+      label: "فاصل",
+      slashLabel: "فاصل تحريري هادئ",
+      keywords: "فاصل خط divider",
+      Icon: Minus,
+      run: () => insertBlockContent({ type: "editorialDivider" }),
+    },
+  };
+
+  const priorityIds = PRIORITY_BLOCKS_BY_TYPE[articleType];
+  const secondaryIds = (Object.keys(blockCatalog) as BlockCommandId[]).filter(
+    (id) => !priorityIds.includes(id)
+  );
+
+  const orderedBlockCommands: SlashCommandItem[] = [
+    ...priorityIds,
+    ...secondaryIds,
+  ].map((id) => ({
+    id,
+    label: blockCatalog[id].slashLabel,
+    keywords: blockCatalog[id].keywords,
+    Icon: blockCatalog[id].Icon,
+    run: blockCatalog[id].run,
+  }));
+
+  const formattingCommands: SlashCommandItem[] = [
     {
       id: "h2",
       label: "عنوان رئيسي (H2)",
@@ -247,43 +398,9 @@ export function TipTapCanvas({
       Icon: ListOrdered,
       run: () => editor?.chain().focus().toggleOrderedList().run(),
     },
-    {
-      id: "image",
-      label: "صورة من المكتبة",
-      keywords: "صورة ميديا غلاف image",
-      Icon: ImageIcon,
-      run: () => setMediaModalOpen(true),
-    },
-    {
-      id: "youtube",
-      label: "فيديو يوتيوب (Zero-Egress)",
-      keywords: "فيديو يوتيوب youtube مقطع",
-      Icon: Video,
-      run: () => setYoutubeModalOpen(true),
-    },
-    {
-      id: "pullStat",
-      label: "رقم مهم + مصدر",
-      keywords: "رقم احصائية نسبة مصدر stat",
-      Icon: BarChart2,
-      run: () => setStatModalOpen(true),
-    },
-    {
-      id: "qa",
-      label: "سؤال وجواب (للحوارات)",
-      keywords: "سؤال جواب حوار qa",
-      Icon: MessageSquareQuote,
-      run: () => setQaModalOpen(true),
-    },
-    {
-      id: "divider",
-      label: "فاصل تحريري",
-      keywords: "فاصل خط divider",
-      Icon: Minus,
-      run: () =>
-        editor?.chain().focus().insertContent({ type: "editorialDivider" }).run(),
-    },
   ];
+
+  const allCommands = [...orderedBlockCommands, ...formattingCommands];
 
   const slashQuery = slashState.query.trim().toLowerCase();
   const filteredCommands = !slashQuery
@@ -346,218 +463,210 @@ export function TipTapCanvas({
 
   return (
     <div className="space-y-4">
-      {/* Formatting Toolbar */}
+      {/* Type-Adaptive Toolbar */}
       {editable ? (
-        <div
-          role="toolbar"
-          aria-label="أدوات تنسيق النص وإدراج الكتل"
-          className="flex flex-wrap items-center gap-1 rounded-[var(--radius-callout)] border border-border-hairline bg-surface-elevated p-2"
-        >
-          <Button
-            type="button"
-            variant={editor.isActive("bold") ? "primary" : "ghost"}
-            size="compact"
-            aria-pressed={editor.isActive("bold")}
-            aria-label="نص عريض"
-            onClick={() => editor.chain().focus().toggleBold().run()}
-            icon={<Bold size={15} strokeWidth={1.75} aria-hidden="true" />}
-          />
+        <div className="space-y-2 rounded-[var(--radius-callout)] border border-border-hairline bg-surface-elevated p-2">
+          <div
+            role="toolbar"
+            aria-label="أدوات تنسيق النص وإدراج الكتل"
+            className="flex flex-wrap items-center gap-1"
+          >
+            <Button
+              type="button"
+              variant={editor.isActive("bold") ? "primary" : "ghost"}
+              size="compact"
+              aria-pressed={editor.isActive("bold")}
+              aria-label="نص عريض"
+              onClick={() => editor.chain().focus().toggleBold().run()}
+              icon={<Bold size={15} strokeWidth={1.75} aria-hidden="true" />}
+            />
 
-          <Button
-            type="button"
-            variant={editor.isActive("italic") ? "primary" : "ghost"}
-            size="compact"
-            aria-pressed={editor.isActive("italic")}
-            aria-label="نص مائل"
-            onClick={() => editor.chain().focus().toggleItalic().run()}
-            icon={<Italic size={15} strokeWidth={1.75} aria-hidden="true" />}
-          />
+            <Button
+              type="button"
+              variant={editor.isActive("italic") ? "primary" : "ghost"}
+              size="compact"
+              aria-pressed={editor.isActive("italic")}
+              aria-label="نص مائل"
+              onClick={() => editor.chain().focus().toggleItalic().run()}
+              icon={<Italic size={15} strokeWidth={1.75} aria-hidden="true" />}
+            />
 
-          <Button
-            type="button"
-            variant={editor.isActive("link") ? "primary" : "ghost"}
-            size="compact"
-            aria-pressed={editor.isActive("link")}
-            aria-label="إضافة أو تعديل رابط"
-            onClick={() => {
-              const currentHref = String(
-                editor.getAttributes("link").href ?? ""
+            <Button
+              type="button"
+              variant={editor.isActive("link") ? "primary" : "ghost"}
+              size="compact"
+              aria-pressed={editor.isActive("link")}
+              aria-label="إضافة أو تعديل رابط"
+              onClick={() => {
+                const currentHref = String(
+                  editor.getAttributes("link").href ?? ""
+                );
+                setLinkModalState({ open: true, initialUrl: currentHref });
+              }}
+              icon={<Link2 size={15} strokeWidth={1.75} aria-hidden="true" />}
+            />
+
+            <span
+              aria-hidden="true"
+              className="mx-1 h-5 w-px bg-border-hairline"
+            />
+
+            <Button
+              type="button"
+              variant={
+                editor.isActive("heading", { level: 2 }) ? "primary" : "ghost"
+              }
+              size="compact"
+              aria-pressed={editor.isActive("heading", { level: 2 })}
+              aria-label="عنوان رئيسي H2"
+              onClick={() =>
+                editor.chain().focus().toggleHeading({ level: 2 }).run()
+              }
+              icon={<Heading2 size={15} strokeWidth={1.75} aria-hidden="true" />}
+            />
+
+            <Button
+              type="button"
+              variant={
+                editor.isActive("heading", { level: 3 }) ? "primary" : "ghost"
+              }
+              size="compact"
+              aria-pressed={editor.isActive("heading", { level: 3 })}
+              aria-label="عنوان فرعي H3"
+              onClick={() =>
+                editor.chain().focus().toggleHeading({ level: 3 }).run()
+              }
+              icon={<Heading3 size={15} strokeWidth={1.75} aria-hidden="true" />}
+            />
+
+            <Button
+              type="button"
+              variant={editor.isActive("blockquote") ? "primary" : "ghost"}
+              size="compact"
+              aria-pressed={editor.isActive("blockquote")}
+              aria-label="اقتباس بارز"
+              onClick={() => editor.chain().focus().toggleBlockquote().run()}
+              icon={<Quote size={15} strokeWidth={1.75} aria-hidden="true" />}
+            />
+
+            <Button
+              type="button"
+              variant={editor.isActive("bulletList") ? "primary" : "ghost"}
+              size="compact"
+              aria-pressed={editor.isActive("bulletList")}
+              aria-label="قائمة نقطية"
+              onClick={() => editor.chain().focus().toggleBulletList().run()}
+              icon={<List size={15} strokeWidth={1.75} aria-hidden="true" />}
+            />
+
+            <Button
+              type="button"
+              variant={editor.isActive("orderedList") ? "primary" : "ghost"}
+              size="compact"
+              aria-pressed={editor.isActive("orderedList")}
+              aria-label="قائمة مرقمة"
+              onClick={() => editor.chain().focus().toggleOrderedList().run()}
+              icon={
+                <ListOrdered size={15} strokeWidth={1.75} aria-hidden="true" />
+              }
+            />
+
+            <span
+              aria-hidden="true"
+              className="mx-1 h-5 w-px bg-border-hairline"
+            />
+
+            {/* Prioritized Section-Specific Blocks */}
+            {priorityIds.map((blockId) => {
+              const def = blockCatalog[blockId];
+              const Icon = def.Icon;
+              return (
+                <Button
+                  key={blockId}
+                  type="button"
+                  variant="ghost"
+                  size="compact"
+                  onClick={def.run}
+                  icon={<Icon size={15} strokeWidth={1.5} aria-hidden="true" />}
+                >
+                  {def.label}
+                </Button>
               );
-              setLinkModalState({ open: true, initialUrl: currentHref });
-            }}
-            icon={<Link2 size={15} strokeWidth={1.75} aria-hidden="true" />}
-          />
+            })}
 
-          <span
-            aria-hidden="true"
-            className="mx-1 h-5 w-px bg-border-hairline"
-          />
+            <Button
+              type="button"
+              variant={showAllBlocksRow ? "secondary" : "ghost"}
+              size="compact"
+              aria-expanded={showAllBlocksRow}
+              onClick={() => setShowAllBlocksRow((p) => !p)}
+              icon={
+                <ChevronDown size={14} strokeWidth={1.5} aria-hidden="true" />
+              }
+            >
+              كتل إضافية
+            </Button>
 
-          <Button
-            type="button"
-            variant={
-              editor.isActive("heading", { level: 2 }) ? "primary" : "ghost"
-            }
-            size="compact"
-            aria-pressed={editor.isActive("heading", { level: 2 })}
-            aria-label="عنوان رئيسي H2"
-            onClick={() =>
-              editor.chain().focus().toggleHeading({ level: 2 }).run()
-            }
-            icon={<Heading2 size={15} strokeWidth={1.75} aria-hidden="true" />}
-          />
+            <span
+              aria-hidden="true"
+              className="mx-1 h-5 w-px bg-border-hairline"
+            />
 
-          <Button
-            type="button"
-            variant={
-              editor.isActive("heading", { level: 3 }) ? "primary" : "ghost"
-            }
-            size="compact"
-            aria-pressed={editor.isActive("heading", { level: 3 })}
-            aria-label="عنوان فرعي H3"
-            onClick={() =>
-              editor.chain().focus().toggleHeading({ level: 3 }).run()
-            }
-            icon={<Heading3 size={15} strokeWidth={1.75} aria-hidden="true" />}
-          />
+            <Button
+              type="button"
+              variant="ghost"
+              size="compact"
+              aria-label="تراجع"
+              disabled={!editor.can().undo()}
+              onClick={() => editor.chain().focus().undo().run()}
+              icon={
+                <Undo2
+                  size={15}
+                  strokeWidth={1.5}
+                  className="rtl:-scale-x-100"
+                  aria-hidden="true"
+                />
+              }
+            />
 
-          <Button
-            type="button"
-            variant={editor.isActive("blockquote") ? "primary" : "ghost"}
-            size="compact"
-            aria-pressed={editor.isActive("blockquote")}
-            aria-label="اقتباس بارز"
-            onClick={() => editor.chain().focus().toggleBlockquote().run()}
-            icon={<Quote size={15} strokeWidth={1.75} aria-hidden="true" />}
-          />
+            <Button
+              type="button"
+              variant="ghost"
+              size="compact"
+              aria-label="إعادة"
+              disabled={!editor.can().redo()}
+              onClick={() => editor.chain().focus().redo().run()}
+              icon={
+                <Redo2
+                  size={15}
+                  strokeWidth={1.5}
+                  className="rtl:-scale-x-100"
+                  aria-hidden="true"
+                />
+              }
+            />
+          </div>
 
-          <Button
-            type="button"
-            variant={editor.isActive("bulletList") ? "primary" : "ghost"}
-            size="compact"
-            aria-pressed={editor.isActive("bulletList")}
-            aria-label="قائمة نقطية"
-            onClick={() => editor.chain().focus().toggleBulletList().run()}
-            icon={<List size={15} strokeWidth={1.75} aria-hidden="true" />}
-          />
-
-          <Button
-            type="button"
-            variant={editor.isActive("orderedList") ? "primary" : "ghost"}
-            size="compact"
-            aria-pressed={editor.isActive("orderedList")}
-            aria-label="قائمة مرقمة"
-            onClick={() => editor.chain().focus().toggleOrderedList().run()}
-            icon={
-              <ListOrdered size={15} strokeWidth={1.75} aria-hidden="true" />
-            }
-          />
-
-          <span
-            aria-hidden="true"
-            className="mx-1 h-5 w-px bg-border-hairline"
-          />
-
-          <Button
-            type="button"
-            variant="ghost"
-            size="compact"
-            onClick={() => setMediaModalOpen(true)}
-            icon={<ImageIcon size={15} strokeWidth={1.5} aria-hidden="true" />}
-          >
-            صورة
-          </Button>
-
-          <Button
-            type="button"
-            variant="ghost"
-            size="compact"
-            onClick={() => setYoutubeModalOpen(true)}
-            icon={<Video size={15} strokeWidth={1.5} aria-hidden="true" />}
-          >
-            يوتيوب
-          </Button>
-
-          <Button
-            type="button"
-            variant="ghost"
-            size="compact"
-            onClick={() => setStatModalOpen(true)}
-            icon={<BarChart2 size={15} strokeWidth={1.5} aria-hidden="true" />}
-          >
-            رقم + مصدر
-          </Button>
-
-          <Button
-            type="button"
-            variant="ghost"
-            size="compact"
-            onClick={() => setQaModalOpen(true)}
-            icon={
-              <MessageSquareQuote
-                size={15}
-                strokeWidth={1.5}
-                aria-hidden="true"
-              />
-            }
-          >
-            سؤال وجواب
-          </Button>
-
-          <Button
-            type="button"
-            variant="ghost"
-            size="compact"
-            onClick={() =>
-              editor
-                .chain()
-                .focus()
-                .insertContent({ type: "editorialDivider" })
-                .run()
-            }
-            icon={<Minus size={15} strokeWidth={1.5} aria-hidden="true" />}
-          >
-            فاصل
-          </Button>
-
-          <span
-            aria-hidden="true"
-            className="mx-1 h-5 w-px bg-border-hairline"
-          />
-
-          <Button
-            type="button"
-            variant="ghost"
-            size="compact"
-            aria-label="تراجع"
-            disabled={!editor.can().undo()}
-            onClick={() => editor.chain().focus().undo().run()}
-            icon={
-              <Undo2
-                size={15}
-                strokeWidth={1.5}
-                className="rtl:-scale-x-100"
-                aria-hidden="true"
-              />
-            }
-          />
-
-          <Button
-            type="button"
-            variant="ghost"
-            size="compact"
-            aria-label="إعادة"
-            disabled={!editor.can().redo()}
-            onClick={() => editor.chain().focus().redo().run()}
-            icon={
-              <Redo2
-                size={15}
-                strokeWidth={1.5}
-                className="rtl:-scale-x-100"
-                aria-hidden="true"
-              />
-            }
-          />
+          {showAllBlocksRow ? (
+            <div className="flex flex-wrap items-center gap-1 border-t border-border-hairline pt-2">
+              {secondaryIds.map((blockId) => {
+                const def = blockCatalog[blockId];
+                const Icon = def.Icon;
+                return (
+                  <Button
+                    key={blockId}
+                    type="button"
+                    variant="ghost"
+                    size="compact"
+                    onClick={def.run}
+                    icon={<Icon size={14} strokeWidth={1.5} aria-hidden="true" />}
+                  >
+                    {def.label}
+                  </Button>
+                );
+              })}
+            </div>
+          ) : null}
         </div>
       ) : null}
 
@@ -624,10 +733,10 @@ export function TipTapCanvas({
       <MediaPickerModal
         open={mediaModalOpen}
         onOpenChange={setMediaModalOpen}
-        title="إدراج صورة داخل المتن"
+        title="إدراج صورة تحريرية داخل المتن"
         onSelect={({ asset, publicUrl }) => {
           insertBlockContent({
-            type: "image",
+            type: "editorialImage",
             attrs: {
               mediaId: asset.id,
               src: publicUrl,
@@ -636,6 +745,7 @@ export function TipTapCanvas({
               credit: asset.credit,
               focalX: asset.focal_x,
               focalY: asset.focal_y,
+              layout: "standard",
             },
           });
         }}
@@ -645,10 +755,7 @@ export function TipTapCanvas({
         open={youtubeModalOpen}
         onOpenChange={setYoutubeModalOpen}
         onInsert={(attrs) => {
-          insertBlockContent({
-            type: "youtubeBlock",
-            attrs,
-          });
+          insertBlockContent({ type: "youtubeBlock", attrs });
         }}
       />
 
@@ -656,10 +763,7 @@ export function TipTapCanvas({
         open={statModalOpen}
         onOpenChange={setStatModalOpen}
         onInsert={(attrs) => {
-          insertBlockContent({
-            type: "pullStatBlock",
-            attrs,
-          });
+          insertBlockContent({ type: "pullStatBlock", attrs });
         }}
       />
 
@@ -667,10 +771,48 @@ export function TipTapCanvas({
         open={qaModalOpen}
         onOpenChange={setQaModalOpen}
         onInsert={(attrs) => {
-          insertBlockContent({
-            type: "qaBlock",
-            attrs,
-          });
+          insertBlockContent({ type: "qaBlock", attrs });
+        }}
+      />
+
+      <ChapterBreakInsertModal
+        open={chapterModalOpen}
+        onOpenChange={setChapterModalOpen}
+        onInsert={(attrs) => {
+          insertBlockContent({ type: "chapterBreak", attrs });
+        }}
+      />
+
+      <CalloutBoxInsertModal
+        open={calloutModalOpen}
+        onOpenChange={setCalloutModalOpen}
+        onInsert={(attrs) => {
+          insertBlockContent({ type: "calloutBox", attrs });
+        }}
+      />
+
+      <TimelineInsertModal
+        open={timelineModalOpen}
+        onOpenChange={setTimelineModalOpen}
+        onInsert={(attrs) => {
+          insertBlockContent({ type: "timelineBlock", attrs });
+        }}
+      />
+
+      <DataChartInsertModal
+        open={chartModalOpen}
+        onOpenChange={setChartModalOpen}
+        onInsert={(attrs) => {
+          insertBlockContent({ type: "dataChartBlock", attrs });
+        }}
+      />
+
+      <RelatedArticleInsertModal
+        open={relatedModalOpen}
+        onOpenChange={setRelatedModalOpen}
+        excludeArticleId={articleId}
+        onInsert={(attrs) => {
+          insertBlockContent({ type: "relatedArticleBlock", attrs });
         }}
       />
 

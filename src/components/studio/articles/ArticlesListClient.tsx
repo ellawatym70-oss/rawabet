@@ -3,7 +3,11 @@
 import { useMemo, useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Plus, Search } from "lucide-react";
+import { Archive, Plus, Search, Trash2 } from "lucide-react";
+import {
+  bulkArticlesAction,
+  deleteArticleAction,
+} from "@/app/studio/articles/actions";
 import {
   ARTICLE_STATUS_META,
   ARTICLE_TYPE_META,
@@ -18,8 +22,10 @@ import {
   type SortDirection,
 } from "@/components/ui/DataTable";
 import { Input } from "@/components/ui/Input";
+import { Modal } from "@/components/ui/Modal";
 import { Select } from "@/components/ui/Select";
-import type { TaxonomyAxis } from "@/lib/editorial/types";
+import { useToast } from "@/components/ui/Toast";
+import type { TaxonomyAngle } from "@/lib/editorial/types";
 
 export interface ArticleListRow {
   id: string;
@@ -33,18 +39,23 @@ export interface ArticleListRow {
   reading_time_min: number;
   created_by: string;
   creatorName: string;
-  axesNames: string[];
+  angleNames: string[];
+  is_demo: boolean;
+  canDelete: boolean;
 }
 
 export interface ArticlesListClientProps {
   rows: ArticleListRow[];
-  axes: TaxonomyAxis[];
+  angles: TaxonomyAngle[];
+  canBulkArchive: boolean;
+  hasDemoArticles: boolean;
   canCreate: boolean;
   initialFilters: {
     q: string;
     status: string;
     type: string;
-    axis: string;
+    angle: string;
+    demoOnly: boolean;
   };
 }
 
@@ -60,36 +71,56 @@ function formatStudioDate(iso: string): string {
 
 export function ArticlesListClient({
   rows,
-  axes,
+  angles,
   canCreate,
+  canBulkArchive,
+  hasDemoArticles,
   initialFilters,
 }: ArticlesListClientProps) {
   const router = useRouter();
+  const { pushToast } = useToast();
   const [isPending, startTransition] = useTransition();
 
   const [q, setQ] = useState(initialFilters.q);
   const [status, setStatus] = useState(initialFilters.status);
   const [type, setType] = useState(initialFilters.type);
-  const [axis, setAxis] = useState(initialFilters.axis);
+  const [angle, setAngle] = useState(initialFilters.angle);
+  const [demoOnly, setDemoOnly] = useState(initialFilters.demoOnly);
   const [sortKey, setSortKey] = useState<string>("updated_at");
   const [sortDirection, setSortDirection] = useState<SortDirection>("desc");
+
+  const [selectedIds, setSelectedIds] = useState<string[]>([]);
+  const [deleteTarget, setDeleteTarget] = useState<ArticleListRow | null>(null);
+  const [deletingSingle, setDeletingSingle] = useState(false);
+  const [bulkConfirmOp, setBulkConfirmOp] = useState<"archive" | "delete" | null>(
+    null
+  );
+  const [runningBulk, setRunningBulk] = useState(false);
+
+  const activeSelectedIds = useMemo(() => {
+    const existingSet = new Set(rows.map((r) => r.id));
+    return selectedIds.filter((id) => existingSet.has(id));
+  }, [rows, selectedIds]);
 
   function applyUrlFilters(next: {
     q?: string;
     status?: string;
     type?: string;
-    axis?: string;
+    angle?: string;
+    demoOnly?: boolean;
   }) {
     const params = new URLSearchParams();
     const resolvedQ = (next.q ?? q).trim();
     const resolvedStatus = next.status ?? status;
     const resolvedType = next.type ?? type;
-    const resolvedAxis = next.axis ?? axis;
+    const resolvedAngle = next.angle ?? angle;
+    const resolvedDemo = next.demoOnly ?? demoOnly;
 
     if (resolvedQ) params.set("q", resolvedQ);
     if (resolvedStatus) params.set("status", resolvedStatus);
     if (resolvedType) params.set("type", resolvedType);
-    if (resolvedAxis) params.set("axis", resolvedAxis);
+    if (resolvedAngle) params.set("angle", resolvedAngle);
+    if (resolvedDemo) params.set("demo", "1");
 
     const qs = params.toString();
     startTransition(() => {
@@ -135,22 +166,29 @@ export function ArticlesListClient({
       sortable: true,
       cell: (row) => (
         <div className="min-w-[200px] space-y-0.5 py-0.5">
-          <Link
-            href={`/studio/articles/${row.id}`}
-            className="font-medium text-ink-primary transition-colors duration-[var(--motion-fast)] hover:text-accent-primary"
-          >
-            <bdi>{row.title}</bdi>
-          </Link>
+          <div className="flex flex-wrap items-center gap-2">
+            <Link
+              href={`/studio/articles/${row.id}`}
+              className="font-medium text-ink-primary transition-colors duration-[var(--motion-fast)] hover:text-accent-primary"
+            >
+              <bdi>{row.title}</bdi>
+            </Link>
+            {row.is_demo ? (
+              <span className="inline-flex items-center rounded-[var(--radius-pill)] border border-border-hairline bg-surface-subtle px-2 py-0.5 text-[length:var(--text-caption)] text-ink-secondary">
+                تجريبي
+              </span>
+            ) : null}
+          </div>
           <p className="text-[length:var(--text-caption)] text-ink-muted">
             <bdi>{row.creatorName}</bdi>
-            {row.axesNames.length > 0 ? ` · ${row.axesNames.join("، ")}` : ""}
+            {row.angleNames.length > 0 ? ` · ${row.angleNames.join("، ")}` : ""}
           </p>
         </div>
       ),
     },
     {
       key: "type",
-      header: "النوع",
+      header: "القسم",
       sortable: true,
       cell: (row) => <Badge variant="contentType" articleType={row.type} />,
     },
@@ -171,13 +209,113 @@ export function ArticlesListClient({
         </span>
       ),
     },
+    {
+      key: "actions",
+      header: "إجراءات",
+      cell: (row) => (
+        <div className="flex items-center justify-end gap-1.5">
+          <Link
+            href={`/studio/articles/${row.id}`}
+            className="inline-flex min-h-[32px] items-center rounded-[var(--radius-control)] border border-border-control bg-surface-elevated px-2.5 text-[length:var(--text-caption)] font-medium text-ink-primary transition-colors duration-[var(--motion-fast)] hover:border-accent-primary hover:text-accent-primary"
+          >
+            تحرير
+          </Link>
+          {row.canDelete ? (
+            <button
+              type="button"
+              onClick={() => setDeleteTarget(row)}
+              aria-label={`حذف مادة ${row.title}`}
+              className="inline-flex min-h-[32px] min-w-[32px] items-center justify-center rounded-[var(--radius-control)] border border-border-control bg-surface-elevated text-ink-secondary transition-colors duration-[var(--motion-fast)] hover:border-status-danger hover:text-status-danger"
+            >
+              <Trash2 size={14} strokeWidth={1.6} aria-hidden="true" />
+            </button>
+          ) : null}
+        </div>
+      ),
+    },
   ];
+
+  const selectableEnabled = canBulkArchive || rows.some((r) => r.canDelete);
+  const selectedRows = sortedRows.filter((r) =>
+    activeSelectedIds.includes(r.id)
+  );
+  const canDeleteAllSelected =
+    selectedRows.length > 0 && selectedRows.every((r) => r.canDelete);
+
+  function toggleRow(id: string) {
+    setSelectedIds((prev) =>
+      prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id]
+    );
+  }
+
+  function toggleAll() {
+    if (
+      sortedRows.length > 0 &&
+      sortedRows.every((r) => activeSelectedIds.includes(r.id))
+    ) {
+      setSelectedIds([]);
+      return;
+    }
+    setSelectedIds(sortedRows.map((r) => r.id));
+  }
+
+  async function handleConfirmSingleDelete() {
+    if (!deleteTarget) return;
+    setDeletingSingle(true);
+    try {
+      const res = await deleteArticleAction(deleteTarget.id);
+      if (!res.ok) {
+        pushToast({
+          message: res.error ?? "تعذّر حذف المادة.",
+          tone: "danger",
+        });
+        return;
+      }
+      setDeleteTarget(null);
+      setSelectedIds((prev) => prev.filter((id) => id !== deleteTarget.id));
+      pushToast({ message: "تم حذف المادة بنجاح.", tone: "calm" });
+      router.refresh();
+    } finally {
+      setDeletingSingle(false);
+    }
+  }
+
+  async function handleConfirmBulk() {
+    if (!bulkConfirmOp || activeSelectedIds.length === 0) return;
+    setRunningBulk(true);
+    try {
+      const res = await bulkArticlesAction({
+        articleIds: activeSelectedIds,
+        operation: bulkConfirmOp,
+      });
+      if (!res.ok) {
+        pushToast({
+          message: res.error ?? "تعذّر تنفيذ الإجراء الجماعي.",
+          tone: "danger",
+        });
+        return;
+      }
+      setBulkConfirmOp(null);
+      setSelectedIds([]);
+      pushToast({
+        message:
+          bulkConfirmOp === "archive"
+            ? `تمت أرشفة ${res.processedCount ?? 0} مواد.`
+            : `تم حذف ${res.processedCount ?? 0} مواد نهائياً.`,
+        tone: "calm",
+      });
+      router.refresh();
+    } finally {
+      setRunningBulk(false);
+    }
+  }
 
   const hasActiveFilters = Boolean(
     initialFilters.q ||
       initialFilters.status ||
       initialFilters.type ||
-      initialFilters.axis
+      initialFilters.angle ||
+      initialFilters.demoOnly
   );
 
   return (
@@ -189,7 +327,7 @@ export function ArticlesListClient({
             المواد التحريرية
           </h1>
           <p className="text-[length:var(--text-meta)] text-ink-secondary">
-            استعراض المسودات والمواد المراجعة والمنشورة حسب المحور والنوع والحالة.
+            استعراض المسودات والمواد المراجعة والمنشورة حسب القسم والموضوع والحالة.
           </p>
         </div>
 
@@ -254,7 +392,7 @@ export function ArticlesListClient({
         <div className="md:col-span-2">
           <Select
             density="studio"
-            aria-label="تصفية حسب النوع"
+            aria-label="تصفية حسب القسم"
             value={type}
             onChange={(e) => {
               const val = e.target.value;
@@ -262,7 +400,7 @@ export function ArticlesListClient({
               applyUrlFilters({ type: val });
             }}
           >
-            <option value="">كل الأنواع</option>
+            <option value="">كل الأقسام</option>
             {(Object.keys(ARTICLE_TYPE_META) as EditorialArticleType[]).map(
               (key) => (
                 <option key={key} value={key}>
@@ -276,24 +414,24 @@ export function ArticlesListClient({
         <div className="md:col-span-2">
           <Select
             density="studio"
-            aria-label="تصفية حسب المحور"
-            value={axis}
+            aria-label="تصفية حسب الموضوع"
+            value={angle}
             onChange={(e) => {
               const val = e.target.value;
-              setAxis(val);
-              applyUrlFilters({ axis: val });
+              setAngle(val);
+              applyUrlFilters({ angle: val });
             }}
           >
-            <option value="">كل المحاور</option>
-            {axes.map((ax) => (
-              <option key={ax.id} value={ax.slug}>
-                {ax.name}
+            <option value="">كل الموضوعات</option>
+            {angles.map((ang) => (
+              <option key={ang.id} value={ang.slug}>
+                {ang.name}
               </option>
             ))}
           </Select>
         </div>
 
-        <div className="flex items-center justify-end gap-2 md:col-span-1">
+        <div className="flex flex-wrap items-center justify-end gap-2 md:col-span-1">
           <Button
             type="submit"
             variant="secondary"
@@ -304,7 +442,98 @@ export function ArticlesListClient({
             تصفية
           </Button>
         </div>
+
+        {hasDemoArticles || demoOnly ? (
+          <div className="flex items-center justify-between border-t border-border-hairline pt-2.5 md:col-span-12">
+            <label className="inline-flex cursor-pointer items-center gap-2 text-[length:var(--text-caption)] text-ink-secondary">
+              <input
+                type="checkbox"
+                checked={demoOnly}
+                onChange={(e) => {
+                  const nextDemo = e.target.checked;
+                  setDemoOnly(nextDemo);
+                  applyUrlFilters({ demoOnly: nextDemo });
+                }}
+                className="h-4 w-4 rounded-[var(--radius-media)] border-border-control accent-accent-primary"
+              />
+              <span>إظهار المواد التجريبية فقط</span>
+            </label>
+            {hasActiveFilters ? (
+              <button
+                type="button"
+                onClick={() => {
+                  setQ("");
+                  setStatus("");
+                  setType("");
+                  setAngle("");
+                  setDemoOnly(false);
+                  startTransition(() => router.push("/studio/articles"));
+                }}
+                className="text-[length:var(--text-caption)] font-medium text-accent-primary hover:text-accent-primary-hover"
+              >
+                مسح جميع المرشحات
+              </button>
+            ) : null}
+          </div>
+        ) : null}
       </form>
+
+      {/* Bulk Action Bar */}
+      {activeSelectedIds.length > 0 ? (
+        <div
+          role="region"
+          aria-label="إجراءات المواد المحددة"
+          className="flex flex-wrap items-center justify-between gap-3 rounded-[var(--radius-container)] border border-accent-primary/30 bg-surface-elevated px-4 py-3"
+        >
+          <div className="space-y-0.5">
+            <p className="text-[length:var(--text-meta)] font-semibold text-ink-primary">
+              تم تحديد{" "}
+              <span className="[font-variant-numeric:tabular-nums]">
+                {activeSelectedIds.length}
+              </span>{" "}
+              مادة
+            </p>
+            {!canDeleteAllSelected ? (
+              <p className="text-[length:var(--text-caption)] text-ink-secondary">
+                بعض المواد المحددة غير قابلة للحذف المباشر بصلاحياتك الحالية.
+              </p>
+            ) : null}
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            {canBulkArchive ? (
+              <Button
+                type="button"
+                variant="secondary"
+                size="studio"
+                onClick={() => setBulkConfirmOp("archive")}
+                icon={<Archive size={14} strokeWidth={1.6} aria-hidden="true" />}
+              >
+                أرشفة المحدد
+              </Button>
+            ) : null}
+            {canDeleteAllSelected ? (
+              <Button
+                type="button"
+                variant="primary"
+                size="studio"
+                onClick={() => setBulkConfirmOp("delete")}
+                icon={<Trash2 size={14} strokeWidth={1.6} aria-hidden="true" />}
+              >
+                حذف المحدد
+              </Button>
+            ) : null}
+            <Button
+              type="button"
+              variant="ghost"
+              size="studio"
+              onClick={() => setSelectedIds([])}
+            >
+              إلغاء التحديد
+            </Button>
+          </div>
+        </div>
+      ) : null}
 
       {/* Articles Table */}
       <DataTable
@@ -315,6 +544,10 @@ export function ArticlesListClient({
         sortKey={sortKey}
         sortDirection={sortDirection}
         onSortChange={handleSortChange}
+        selectable={selectableEnabled}
+        selectedIds={activeSelectedIds}
+        onToggleRow={toggleRow}
+        onToggleAll={toggleAll}
         emptyTitle={
           hasActiveFilters
             ? "لا توجد مواد مطابقة للتصفية"
@@ -338,7 +571,8 @@ export function ArticlesListClient({
                 setQ("");
                 setStatus("");
                 setType("");
-                setAxis("");
+                setAngle("");
+                setDemoOnly(false);
                 startTransition(() => router.push("/studio/articles"));
               }
             : canCreate
@@ -346,6 +580,93 @@ export function ArticlesListClient({
               : undefined
         }
       />
+
+      {/* Single Delete Confirmation Modal */}
+      <Modal
+        open={Boolean(deleteTarget)}
+        onOpenChange={(open) => {
+          if (!open) setDeleteTarget(null);
+        }}
+        title="تأكيد حذف المادة"
+        description="لا يمكن التراجع عن الحذف النهائي، وستُزال معه المراجعات والمصادر المرتبطة بالمادة."
+        size="sm"
+        footer={
+          <div className="flex justify-end gap-2">
+            <Button
+              type="button"
+              variant="secondary"
+              size="studio"
+              onClick={() => setDeleteTarget(null)}
+            >
+              إلغاء
+            </Button>
+            <Button
+              type="button"
+              variant="primary"
+              size="studio"
+              loading={deletingSingle}
+              onClick={handleConfirmSingleDelete}
+            >
+              تأكيد الحذف
+            </Button>
+          </div>
+        }
+      >
+        <p className="text-[length:var(--text-meta)] text-ink-primary">
+          هل تريد حذف المادة{" "}
+          <strong>
+            «<bdi>{deleteTarget?.title ?? ""}</bdi>»
+          </strong>{" "}
+          نهائياً؟
+        </p>
+      </Modal>
+
+      {/* Bulk Operation Confirmation Modal */}
+      <Modal
+        open={Boolean(bulkConfirmOp)}
+        onOpenChange={(open) => {
+          if (!open) setBulkConfirmOp(null);
+        }}
+        title={
+          bulkConfirmOp === "archive"
+            ? "تأكيد الأرشفة الجماعية"
+            : "تأكيد الحذف الجماعي"
+        }
+        description={
+          bulkConfirmOp === "archive"
+            ? "ستُحوّل جميع المواد المحددة إلى حالة «مؤرشف» وتُزال من العرض العام."
+            : "سيُحذف كل عنصر محدد نهائياً مع مصادره وسجل مراجعاته."
+        }
+        size="sm"
+        footer={
+          <div className="flex justify-end gap-2">
+            <Button
+              type="button"
+              variant="secondary"
+              size="studio"
+              onClick={() => setBulkConfirmOp(null)}
+            >
+              إلغاء
+            </Button>
+            <Button
+              type="button"
+              variant="primary"
+              size="studio"
+              loading={runningBulk}
+              onClick={handleConfirmBulk}
+            >
+              {bulkConfirmOp === "archive" ? "أرشفة المحدد" : "حذف المحدد"}
+            </Button>
+          </div>
+        }
+      >
+        <p className="text-[length:var(--text-meta)] text-ink-primary">
+          عدد المواد المشمولة بالإجراء:{" "}
+          <strong className="[font-variant-numeric:tabular-nums]">
+            {activeSelectedIds.length}
+          </strong>
+        </p>
+      </Modal>
     </div>
   );
 }

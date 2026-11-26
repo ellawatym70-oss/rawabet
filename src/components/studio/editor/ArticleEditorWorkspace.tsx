@@ -17,8 +17,12 @@ import {
   RefreshCw,
   Save,
   Send,
+  Trash2,
 } from "lucide-react";
-import { saveArticleDraftAction } from "@/app/studio/articles/actions";
+import {
+  deleteArticleAction,
+  saveArticleDraftAction,
+} from "@/app/studio/articles/actions";
 import {
   addReviewNoteAction,
   publishArticleCorrectionAction,
@@ -39,6 +43,7 @@ import { Textarea } from "@/components/ui/Textarea";
 import { useToast } from "@/components/ui/Toast";
 import {
   canArchiveOrUnpublish,
+  canDeleteArticle,
   canEditArticle,
   canPublishOrSchedule,
   canRecordPublicCorrection,
@@ -57,11 +62,12 @@ import type {
   ArticleSeoMeta,
   ArticleSourceInput,
   ArticleTypeData,
+  AuthorAssignment,
   EditableArticlePayload,
+  EditorialTeamOption,
   MediaAssetRow,
   ReviewNoteItem,
   TaxonomyAngle,
-  TaxonomyAxis,
 } from "@/lib/editorial/types";
 import {
   ArticleInspectorDrawer,
@@ -71,6 +77,7 @@ import { TipTapCanvas } from "./TipTapCanvas";
 
 interface DraftSnapshot {
   type: EditorialArticleType;
+  kicker: string;
   title: string;
   subtitle: string;
   excerpt: string;
@@ -79,7 +86,7 @@ interface DraftSnapshot {
   coverMedia: MediaAssetRow | null;
   type_data: ArticleTypeData;
   seo_meta: ArticleSeoMeta;
-  axisIds: string[];
+  authors: AuthorAssignment[];
   angleIds: string[];
   tags: string[];
   sources: ArticleSourceInput[];
@@ -106,8 +113,8 @@ export interface ArticleEditorWorkspaceProps {
   editable: boolean;
   isAuthorOrCreator: boolean;
   profile: EditorialProfile;
-  axes: TaxonomyAxis[];
   angles: TaxonomyAngle[];
+  teamMembers: EditorialTeamOption[];
   authorName: string;
   siteHostLabel: string;
 }
@@ -131,8 +138,8 @@ export function ArticleEditorWorkspace({
   editable,
   isAuthorOrCreator,
   profile,
-  axes,
   angles,
+  teamMembers,
   authorName,
   siteHostLabel,
 }: ArticleEditorWorkspaceProps) {
@@ -194,14 +201,20 @@ export function ArticleEditorWorkspace({
   const [correctionModalOpen, setCorrectionModalOpen] = useState(false);
   const [correctionSummary, setCorrectionSummary] = useState("");
   const [isPublicCorrection, setIsPublicCorrection] = useState(true);
+  const [deleteModalOpen, setDeleteModalOpen] = useState(false);
+  const [deletingArticle, setDeletingArticle] = useState(false);
 
   const effectiveEditable =
     editable &&
     canEditArticle(profile, initialArticle.created_by, status, isAuthorOrCreator);
 
+  const canSwitchType =
+    status === "draft" || status === "pitch" || status === "changes_requested";
+
   // Draft fields state
   const [draft, setDraft] = useState<DraftSnapshot>({
     type: initialArticle.type,
+    kicker: initialArticle.kicker ?? "",
     title: initialArticle.title,
     subtitle: initialArticle.subtitle,
     excerpt: initialArticle.excerpt,
@@ -210,7 +223,7 @@ export function ArticleEditorWorkspace({
     coverMedia: initialArticle.coverMedia,
     type_data: initialArticle.type_data,
     seo_meta: initialArticle.seo_meta,
-    axisIds: initialArticle.axisIds,
+    authors: initialArticle.authors ?? [],
     angleIds: initialArticle.angleIds,
     tags: initialArticle.tags,
     sources: initialArticle.sources,
@@ -341,6 +354,7 @@ export function ArticleEditorWorkspace({
           id: targetId ?? undefined,
           expectedVersion: targetId ? targetVersion : undefined,
           type: currentDraft.type,
+          kicker: currentDraft.kicker,
           title: currentDraft.title,
           subtitle: currentDraft.subtitle,
           excerpt: currentDraft.excerpt,
@@ -351,7 +365,12 @@ export function ArticleEditorWorkspace({
           cover_media_id: currentDraft.coverMedia?.id ?? null,
           type_data: currentDraft.type_data as Record<string, unknown>,
           seo_meta: currentDraft.seo_meta,
-          axisIds: currentDraft.axisIds,
+          authors: currentDraft.authors.map((a, idx) => ({
+            user_id: a.user_id,
+            author_role: a.author_role,
+            sort_order: idx,
+          })),
+          axisIds: [],
           angleIds: currentDraft.angleIds,
           tags: currentDraft.tags,
           sources: currentDraft.sources,
@@ -519,15 +538,37 @@ export function ArticleEditorWorkspace({
     title: draft.title,
     excerpt: draft.excerpt,
     type: draft.type,
-    axisIds: draft.axisIds,
     contentText: plainText,
     contentJson: draft.content_json,
     coverMediaId: draft.coverMedia?.id ?? null,
     coverAltText: draft.coverMedia?.alt_text ?? null,
+    typeData: draft.type_data,
     sources: draft.sources,
     factsReviewed,
-    hasAuthor: initialArticle.hasAuthor,
+    hasAuthor: draft.authors.length > 0 || initialArticle.hasAuthor,
   });
+
+  async function handleConfirmDeleteArticle() {
+    if (!articleId) return;
+    setDeletingArticle(true);
+    try {
+      const res = await deleteArticleAction(articleId);
+      if (!res.ok) {
+        pushToast({
+          message: res.error ?? "تعذّر حذف المادة.",
+          tone: "danger",
+        });
+        return;
+      }
+      clearLocalBackup(articleId);
+      setDeleteModalOpen(false);
+      pushToast({ message: "تم حذف المادة بنجاح.", tone: "calm" });
+      router.push("/studio/articles");
+      router.refresh();
+    } finally {
+      setDeletingArticle(false);
+    }
+  }
 
   async function ensureSavedBeforeWorkflow(): Promise<{
     ok: boolean;
@@ -901,7 +942,14 @@ export function ArticleEditorWorkspace({
             <span>المواد</span>
           </Link>
 
+          <Badge variant="contentType" articleType={draft.type} />
           <Badge variant="status" status={status} />
+
+          {initialArticle.is_demo ? (
+            <span className="inline-flex items-center rounded-[var(--radius-pill)] border border-status-warning bg-surface-subtle px-2 py-0.5 text-[length:var(--text-caption)] font-medium text-status-warning">
+              تجريبي
+            </span>
+          ) : null}
 
           <span className="text-[length:var(--text-caption)] text-ink-muted [font-variant-numeric:tabular-nums]">
             النسخة v{version}
@@ -1153,6 +1201,21 @@ export function ArticleEditorWorkspace({
               استعادة كمسودة
             </Button>
           ) : null}
+
+          {articleId &&
+          canDeleteArticle(profile, initialArticle.created_by, status) ? (
+            <Button
+              type="button"
+              variant="ghost"
+              size="studio"
+              disabled={workflowBusy || Boolean(conflictState)}
+              onClick={() => setDeleteModalOpen(true)}
+              aria-label="حذف المادة"
+              icon={<Trash2 size={15} strokeWidth={1.5} aria-hidden="true" />}
+            >
+              حذف
+            </Button>
+          ) : null}
         </div>
       </div>
 
@@ -1243,7 +1306,16 @@ export function ArticleEditorWorkspace({
               variant="primary"
               size="compact"
               onClick={() => {
-                const recovered = pendingRecovery.draft;
+                const raw = pendingRecovery.draft;
+                const recovered = {
+                  ...latestDraftRef.current,
+                  ...raw,
+                  kicker: typeof raw.kicker === "string" ? raw.kicker : "",
+                  authors:
+                    Array.isArray(raw.authors) && raw.authors.length > 0
+                      ? raw.authors
+                      : latestDraftRef.current.authors,
+                };
                 setDraft(recovered);
                 latestDraftRef.current = recovered;
                 setEditorResetKey((k) => k + 1);
@@ -1305,6 +1377,8 @@ export function ArticleEditorWorkspace({
               key={editorResetKey}
               initialContentJson={draft.content_json}
               editable={effectiveEditable}
+              articleType={draft.type}
+              articleId={articleId}
               onChangeJson={(nextJson) =>
                 updateDraft((prev) => ({ ...prev, content_json: nextJson }))
               }
@@ -1325,17 +1399,19 @@ export function ArticleEditorWorkspace({
               activeTab={inspectorTab}
               onTabChange={setInspectorTab}
               editable={effectiveEditable}
+              canSwitchType={canSwitchType}
               articleId={articleId}
               status={status}
-              axes={axes}
               angles={angles}
+              teamMembers={teamMembers}
               type={draft.type}
+              kicker={draft.kicker}
               title={draft.title}
               subtitle={draft.subtitle}
               excerpt={draft.excerpt}
               slug={draft.slug}
               readingTimeMin={readingTimeMin}
-              axisIds={draft.axisIds}
+              authors={draft.authors}
               angleIds={draft.angleIds}
               tags={draft.tags}
               coverMedia={draft.coverMedia}
@@ -1361,6 +1437,9 @@ export function ArticleEditorWorkspace({
               onChangeType={(type) =>
                 updateDraft((prev) => ({ ...prev, type }))
               }
+              onChangeKicker={(kicker) =>
+                updateDraft((prev) => ({ ...prev, kicker }))
+              }
               onChangeSubtitle={(subtitle) =>
                 updateDraft((prev) => ({ ...prev, subtitle }))
               }
@@ -1370,13 +1449,8 @@ export function ArticleEditorWorkspace({
               onChangeSlug={(slug) =>
                 updateDraft((prev) => ({ ...prev, slug }))
               }
-              onToggleAxis={(axisId) =>
-                updateDraft((prev) => ({
-                  ...prev,
-                  axisIds: prev.axisIds.includes(axisId)
-                    ? prev.axisIds.filter((id) => id !== axisId)
-                    : [...prev.axisIds, axisId],
-                }))
+              onChangeAuthors={(authors) =>
+                updateDraft((prev) => ({ ...prev, authors }))
               }
               onToggleAngle={(angleId) =>
                 updateDraft((prev) => ({
@@ -1666,6 +1740,41 @@ export function ArticleEditorWorkspace({
             <span>اعتماد كتعديل وتصحيح علني ظاهر للقرّاء</span>
           </label>
         </div>
+      </Modal>
+
+      {/* Modal 5: Confirm Article Deletion */}
+      <Modal
+        open={deleteModalOpen}
+        onOpenChange={setDeleteModalOpen}
+        title="تأكيد حذف المادة"
+        description="سيُحذف سجل المادة ومصادرها وملاحظاتها نهائياً ولا يمكن التراجع بعد التأكيد."
+        size="sm"
+        footer={
+          <div className="flex justify-end gap-2">
+            <Button
+              type="button"
+              variant="secondary"
+              size="studio"
+              onClick={() => setDeleteModalOpen(false)}
+            >
+              إلغاء
+            </Button>
+            <Button
+              type="button"
+              variant="danger"
+              size="studio"
+              loading={deletingArticle}
+              onClick={handleConfirmDeleteArticle}
+            >
+              تأكيد الحذف النهائي
+            </Button>
+          </div>
+        }
+      >
+        <p className="text-[length:var(--text-meta)] text-ink-secondary">
+          المادة المحددة للحذف:{" "}
+          <strong className="text-ink-primary">{draft.title || "مسودة بلا عنوان"}</strong>
+        </p>
       </Modal>
     </div>
   );

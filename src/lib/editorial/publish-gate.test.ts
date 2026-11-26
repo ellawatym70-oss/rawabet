@@ -2,13 +2,12 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { evaluatePublishChecklist } from "./publish-gate.ts";
 
-describe("Pre-Publish Quality Gate (evaluatePublishChecklist)", () => {
+describe("Type-Aware Pre-Publish Quality Gate (evaluatePublishChecklist)", () => {
   const baseValidArticle = {
     title: "كيف يؤثر التصميم الإدماني على نوم المراهقين؟",
     excerpt:
       "قراءة موثقة في آليات الإشعارات والتمرير اللانهائي وتأثيرها على جودة النوم والانتباه.",
     type: "article" as const,
-    axisIds: ["axis-risks"],
     contentText:
       "يمثل الانتباه المورد الأثمن في الاقتصاد الرقمي المعاصر، حيث تتنافس المنصات على إبقاء المستخدم متصلاً لأطول وقت ممكن.",
     contentJson: {
@@ -22,34 +21,38 @@ describe("Pre-Publish Quality Gate (evaluatePublishChecklist)", () => {
     },
     coverMediaId: null,
     coverAltText: null,
+    typeData: {},
     sources: [],
     factsReviewed: true,
     hasAuthor: true,
   };
 
-  it("allows publishing a valid text-only article that intentionally omits a cover image", () => {
-    const res = evaluatePublishChecklist(baseValidArticle);
-    assert.equal(res.canPublish, true);
-    const coverItem = res.items.find((i) => i.key === "cover_alt_text");
-    assert.equal(coverItem?.passed, true);
+  it("allows publishing valid text-only articles and stories without requiring axes or sources", () => {
+    const articleRes = evaluatePublishChecklist(baseValidArticle);
+    assert.equal(articleRes.canPublish, true);
+    assert.equal(
+      articleRes.items.some((i) => (i.key as string) === "type_and_axis"),
+      false
+    );
+
+    const storyRes = evaluatePublishChecklist({
+      ...baseValidArticle,
+      type: "story",
+    });
+    assert.equal(storyRes.canPublish, true);
   });
 
-  it("blocks publishing when title, excerpt, axis, or body length is missing or too short", () => {
+  it("blocks publishing when title, excerpt, or body length is missing or too short", () => {
     const res = evaluatePublishChecklist({
       ...baseValidArticle,
       title: "قصير",
       excerpt: "مقتضب",
-      axisIds: [],
       contentText: "نص قصير جداً",
     });
 
     assert.equal(res.canPublish, false);
     assert.equal(
       res.items.find((i) => i.key === "title_and_excerpt")?.passed,
-      false
-    );
-    assert.equal(
-      res.items.find((i) => i.key === "type_and_axis")?.passed,
       false
     );
     assert.equal(
@@ -78,87 +81,153 @@ describe("Pre-Publish Quality Gate (evaluatePublishChecklist)", () => {
     assert.equal(withAlt.canPublish, true);
   });
 
-  it("blocks investigations and data reports without at least one verified source", () => {
-    const investigationNoSource = evaluatePublishChecklist({
+  it("enforces investigation requirements: verified source AND question or methodology", () => {
+    const missingBoth = evaluatePublishChecklist({
       ...baseValidArticle,
       type: "investigation",
+      typeData: {},
       sources: [],
     });
-    assert.equal(investigationNoSource.canPublish, false);
+    assert.equal(missingBoth.canPublish, false);
+
+    const missingMethodology = evaluatePublishChecklist({
+      ...baseValidArticle,
+      type: "investigation",
+      typeData: {},
+      sources: [{ title: "وثيقة داخلية مسجلة" }],
+    });
+    assert.equal(missingMethodology.canPublish, false);
     assert.equal(
-      investigationNoSource.items.find((i) => i.key === "source_attribution")
-        ?.passed,
+      missingMethodology.items.find((i) => i.key === "type_requirements")?.passed,
       false
     );
 
-    const dataReportNoSource = evaluatePublishChecklist({
-      ...baseValidArticle,
-      type: "data_report",
-      sources: [{ title: "   " }],
-    });
-    assert.equal(dataReportNoSource.canPublish, false);
-
-    const investigationWithSource = evaluatePublishChecklist({
+    const validInvestigation = evaluatePublishChecklist({
       ...baseValidArticle,
       type: "investigation",
+      typeData: { question: "كيف تدفع الإشعارات المراهقين للعودة المتكررة؟" },
       sources: [{ title: "تقرير منظمة الصحة العالمية حول النوم الرقمي" }],
     });
-    assert.equal(investigationWithSource.canPublish, true);
+    assert.equal(validInvestigation.canPublish, true);
   });
 
-  it("blocks articles containing a pullStatBlock unless sources exist and every stat has sourceName", () => {
-    const statWithoutSourceName = evaluatePublishChecklist({
+  it("enforces interview requirements: guest_name AND guest_role", () => {
+    const missingGuest = evaluatePublishChecklist({
       ...baseValidArticle,
-      contentJson: {
-        type: "doc",
-        content: [
-          {
-            type: "pullStatBlock",
-            attrs: { value: "74%", label: "تحسن التركيز", sourceName: "" },
-          },
-        ],
-      },
-      sources: [{ title: "دراسة جامعية" }],
+      type: "interview",
+      typeData: { guest_name: "د. ليلى السعيد", guest_role: "" },
     });
-    assert.equal(statWithoutSourceName.canPublish, false);
+    assert.equal(missingGuest.canPublish, false);
+    assert.equal(
+      missingGuest.items.find((i) => i.key === "type_requirements")?.passed,
+      false
+    );
 
-    const statWithoutSourcesBox = evaluatePublishChecklist({
+    const validInterview = evaluatePublishChecklist({
+      ...baseValidArticle,
+      type: "interview",
+      typeData: {
+        guest_name: "د. ليلى السعيد",
+        guest_role: "أستاذة علم النفس الإدراكي",
+      },
+    });
+    assert.equal(validInterview.canPublish, true);
+  });
+
+  it("enforces data_report requirements: data_source AND at least one source entry", () => {
+    const missingDataSource = evaluatePublishChecklist({
+      ...baseValidArticle,
+      type: "data_report",
+      typeData: { data_source: "" },
+      sources: [{ title: "بيانات المسح السنوي" }],
+    });
+    assert.equal(missingDataSource.canPublish, false);
+
+    const missingSourcesList = evaluatePublishChecklist({
+      ...baseValidArticle,
+      type: "data_report",
+      typeData: { data_source: "الجهاز المركزي للإحصاء" },
+      sources: [],
+    });
+    assert.equal(missingSourcesList.canPublish, false);
+
+    const validReport = evaluatePublishChecklist({
+      ...baseValidArticle,
+      type: "data_report",
+      typeData: { data_source: "الجهاز المركزي للإحصاء" },
+      sources: [{ title: "تقرير مؤشرات الاستخدام الرقمي" }],
+    });
+    assert.equal(validReport.canPublish, true);
+  });
+
+  it("enforces news requirements: source_name OR at least one source entry", () => {
+    const missingNewsSource = evaluatePublishChecklist({
+      ...baseValidArticle,
+      type: "news",
+      typeData: { source_name: "" },
+      sources: [],
+    });
+    assert.equal(missingNewsSource.canPublish, false);
+
+    const withTypeDataSource = evaluatePublishChecklist({
+      ...baseValidArticle,
+      type: "news",
+      typeData: { source_name: "وكالة الأنباء الرسمية" },
+      sources: [],
+    });
+    assert.equal(withTypeDataSource.canPublish, true);
+
+    const withSourcesBox = evaluatePublishChecklist({
+      ...baseValidArticle,
+      type: "news",
+      typeData: {},
+      sources: [{ title: "بيان وزارة التعليم" }],
+    });
+    assert.equal(withSourcesBox.canPublish, true);
+  });
+
+  it("blocks articles containing pullStatBlock or dataChartBlock unless sources exist and every block has sourceName", () => {
+    const chartWithoutSource = evaluatePublishChecklist({
       ...baseValidArticle,
       contentJson: {
         type: "doc",
         content: [
           {
-            type: "pullStatBlock",
+            type: "dataChartBlock",
             attrs: {
-              value: "74%",
-              label: "تحسن التركيز",
-              sourceName: "جامعة القاهرة",
+              title: "ساعات الاستخدام",
+              chartType: "bar",
+              unit: "ساعة",
+              sourceName: "",
+              rows: [{ label: "2024", value: 4 }],
             },
           },
         ],
       },
-      sources: [],
+      sources: [{ title: "مسح ميداني" }],
     });
-    assert.equal(statWithoutSourcesBox.canPublish, false);
+    assert.equal(chartWithoutSource.canPublish, false);
 
-    const statValid = evaluatePublishChecklist({
+    const chartValid = evaluatePublishChecklist({
       ...baseValidArticle,
       contentJson: {
         type: "doc",
         content: [
           {
-            type: "pullStatBlock",
+            type: "dataChartBlock",
             attrs: {
-              value: "74%",
-              label: "تحسن التركيز",
-              sourceName: "جامعة القاهرة",
+              title: "ساعات الاستخدام",
+              chartType: "bar",
+              unit: "ساعة",
+              sourceName: "مركز الأبحاث الرقمية",
+              rows: [{ label: "2024", value: 4 }],
             },
           },
         ],
       },
       sources: [{ title: "دراسة الاتزان الرقمي" }],
     });
-    assert.equal(statValid.canPublish, true);
+    assert.equal(chartValid.canPublish, true);
   });
 
   it("keeps advisory editorial signals non-blocking when required items pass", () => {

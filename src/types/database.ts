@@ -318,6 +318,8 @@ export type Database = {
           facts_reviewed_at: string | null
           facts_reviewed_by: string | null
           id: string
+          is_demo: boolean
+          kicker: string
           published_at: string | null
           reading_time_min: number
           scheduled_at: string | null
@@ -343,6 +345,8 @@ export type Database = {
           facts_reviewed_at?: string | null
           facts_reviewed_by?: string | null
           id?: string
+          is_demo?: boolean
+          kicker?: string
           published_at?: string | null
           reading_time_min?: number
           scheduled_at?: string | null
@@ -368,6 +372,8 @@ export type Database = {
           facts_reviewed_at?: string | null
           facts_reviewed_by?: string | null
           id?: string
+          is_demo?: boolean
+          kicker?: string
           published_at?: string | null
           reading_time_min?: number
           scheduled_at?: string | null
@@ -490,6 +496,7 @@ export type Database = {
           created_by: string
           id: string
           intro: string
+          is_demo: boolean
           published_at: string | null
           slug: string
           status: Database["public"]["Enums"]["collection_status"]
@@ -502,6 +509,7 @@ export type Database = {
           created_by: string
           id?: string
           intro?: string
+          is_demo?: boolean
           published_at?: string | null
           slug: string
           status?: Database["public"]["Enums"]["collection_status"]
@@ -514,6 +522,7 @@ export type Database = {
           created_by?: string
           id?: string
           intro?: string
+          is_demo?: boolean
           published_at?: string | null
           slug?: string
           status?: Database["public"]["Enums"]["collection_status"]
@@ -607,6 +616,7 @@ export type Database = {
           focal_y: number
           height: number | null
           id: string
+          is_demo: boolean
           license: string
           mime_type: string
           size_bytes: number
@@ -624,6 +634,7 @@ export type Database = {
           focal_y?: number
           height?: number | null
           id?: string
+          is_demo?: boolean
           license?: string
           mime_type: string
           size_bytes: number
@@ -641,6 +652,7 @@ export type Database = {
           focal_y?: number
           height?: number | null
           id?: string
+          is_demo?: boolean
           license?: string
           mime_type?: string
           size_bytes?: number
@@ -968,28 +980,53 @@ export type Database = {
       }
       is_active_editorial_user: { Args: never; Returns: boolean }
       normalize_arabic: { Args: { input: string }; Returns: string }
-      search_published_articles: {
-        Args: {
-          filter_axis_slug?: string
-          filter_type?: Database["public"]["Enums"]["article_type"]
-          page_limit?: number
-          page_offset?: number
-          search_query: string
-        }
-        Returns: {
-          cover_media_id: string
-          excerpt: string
-          id: string
-          published_at: string
-          reading_time_min: number
-          similarity_score: number
-          slug: string
-          subtitle: string
-          title: string
-          total_count: number
-          type: Database["public"]["Enums"]["article_type"]
-        }[]
-      }
+      search_published_articles:
+        | {
+            Args: {
+              filter_axis_slug?: string
+              filter_type?: Database["public"]["Enums"]["article_type"]
+              page_limit?: number
+              page_offset?: number
+              search_query: string
+            }
+            Returns: {
+              cover_media_id: string
+              excerpt: string
+              id: string
+              published_at: string
+              reading_time_min: number
+              similarity_score: number
+              slug: string
+              subtitle: string
+              title: string
+              total_count: number
+              type: Database["public"]["Enums"]["article_type"]
+            }[]
+          }
+        | {
+            Args: {
+              filter_angle_slug: string
+              filter_axis_slug: string
+              filter_type: Database["public"]["Enums"]["article_type"]
+              page_limit: number
+              page_offset: number
+              search_query: string
+            }
+            Returns: {
+              cover_media_id: string
+              excerpt: string
+              id: string
+              kicker: string
+              published_at: string
+              reading_time_min: number
+              similarity_score: number
+              slug: string
+              subtitle: string
+              title: string
+              total_count: number
+              type: Database["public"]["Enums"]["article_type"]
+            }[]
+          }
     }
     Enums: {
       article_status:

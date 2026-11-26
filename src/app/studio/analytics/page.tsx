@@ -33,16 +33,16 @@ async function StudioAnalyticsLoader() {
 
   const supabase = await createClient();
 
-  const [articlesRes, axesRes, articleAxesRes, sourcesRes, collectionsRes, mediaCountRes] =
+  const [articlesRes, anglesRes, articleAnglesRes, sourcesRes, collectionsRes, mediaCountRes] =
     await Promise.all([
       supabase
         .from("articles")
         .select("id, status, type, reading_time_min, facts_reviewed"),
       supabase
-        .from("axes")
+        .from("angles")
         .select("id, name, sort_order")
         .order("sort_order", { ascending: true }),
-      supabase.from("article_axes").select("article_id, axis_id"),
+      supabase.from("article_angles").select("article_id, angle_id"),
       supabase.from("sources").select("article_id"),
       supabase.from("collections").select("id, status"),
       supabase.from("media").select("id", { count: "exact", head: true }),
@@ -79,9 +79,9 @@ async function StudioAnalyticsLoader() {
     byType.set(t, (byType.get(t) ?? 0) + 1);
   }
 
-  const axisCountMap = new Map<string, number>();
-  for (const link of articleAxesRes.data ?? []) {
-    axisCountMap.set(link.axis_id, (axisCountMap.get(link.axis_id) ?? 0) + 1);
+  const angleCountMap = new Map<string, number>();
+  for (const link of articleAnglesRes.data ?? []) {
+    angleCountMap.set(link.angle_id, (angleCountMap.get(link.angle_id) ?? 0) + 1);
   }
 
   const collectionsTotal = (collectionsRes.data ?? []).length;
@@ -142,20 +142,20 @@ async function StudioAnalyticsLoader() {
 
       {/* Breakdowns */}
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
-        {/* By Axis */}
+        {/* By Angle (Optional Topic Tags) */}
         <section className="space-y-3 rounded-[var(--radius-container)] border border-border-hairline bg-surface-elevated p-5">
           <h2 className="text-[length:var(--text-h3)] font-semibold text-ink-primary">
-            التوزيع عبر المحاور
+            التوزيع عبر الموضوعات
           </h2>
           <ul className="space-y-2 text-[length:var(--text-meta)]">
-            {(axesRes.data ?? []).map((axis) => (
+            {(anglesRes.data ?? []).map((angle) => (
               <li
-                key={axis.id}
+                key={angle.id}
                 className="flex items-center justify-between gap-2 border-b border-border-hairline pb-2 last:border-0 last:pb-0"
               >
-                <span className="text-ink-primary">{axis.name}</span>
+                <span className="text-ink-primary">{angle.name}</span>
                 <span className="font-semibold text-ink-secondary [font-variant-numeric:tabular-nums]">
-                  {axisCountMap.get(axis.id) ?? 0}
+                  {angleCountMap.get(angle.id) ?? 0}
                 </span>
               </li>
             ))}

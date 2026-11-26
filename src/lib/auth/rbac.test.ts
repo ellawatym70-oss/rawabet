@@ -4,9 +4,11 @@ import {
   canAccessStudio,
   canArchiveOrUnpublish,
   canCreateArticle,
+  canDeleteArticle,
   canDeleteMedia,
   canEditArticle,
   canEditMedia,
+  canManageDemoContent,
   canManageFrontpage,
   canManageTaxonomyAndCollections,
   canManageUsers,
@@ -60,6 +62,8 @@ describe("RBAC matrix enforcement", () => {
       assert.equal(canReviewFacts(user), false);
       assert.equal(canViewTeam(user), false);
       assert.equal(canViewAnalytics(user), false);
+      assert.equal(canDeleteArticle(user, "user-1", "draft"), false);
+      assert.equal(canManageDemoContent(user), false);
     }
   });
 
@@ -166,6 +170,25 @@ describe("RBAC matrix enforcement", () => {
     assert.equal(canDeleteMedia(editor, "other-id"), false);
     assert.equal(canDeleteMedia(media, "other-id"), true);
     assert.equal(canDeleteMedia(chief, "other-id"), true);
+
+    // article delete boundaries matching 0009 RLS
+    assert.equal(canDeleteArticle(admin, "writer-1", "published"), true);
+    assert.equal(canDeleteArticle(chief, "writer-1", "archived"), true);
+    assert.equal(canDeleteArticle(editor, "editor-1", "draft"), false);
+    assert.equal(canDeleteArticle(media, "media-1", "draft"), false);
+    assert.equal(canDeleteArticle(writer, "writer-1", "pitch"), true);
+    assert.equal(canDeleteArticle(writer, "writer-1", "draft"), true);
+    assert.equal(canDeleteArticle(writer, "writer-1", "in_review"), false);
+    assert.equal(canDeleteArticle(writer, "writer-1", "changes_requested"), false);
+    assert.equal(canDeleteArticle(writer, "writer-1", "published"), false);
+    assert.equal(canDeleteArticle(writer, "other-writer", "draft"), false);
+
+    // demo manager RBAC
+    assert.equal(canManageDemoContent(admin), true);
+    assert.equal(canManageDemoContent(chief), true);
+    assert.equal(canManageDemoContent(editor), false);
+    assert.equal(canManageDemoContent(writer), false);
+    assert.equal(canManageDemoContent(media), false);
   });
 
   it("validates safe relative redirect paths to block open redirects", () => {

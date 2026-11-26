@@ -1,10 +1,8 @@
 import { Suspense } from "react";
 import Link from "next/link";
 import { Plus } from "lucide-react";
-import {
-  StudioAttentionTable,
-  type AttentionArticleRow,
-} from "@/components/studio/StudioAttentionTable";
+import { type AttentionArticleRow } from "@/components/studio/StudioAttentionTable";
+import { StudioDeskQueues } from "@/components/studio/StudioDeskQueues";
 import { StateNotice } from "@/components/ui/StateNotice";
 import {
   canCreateArticle,
@@ -31,6 +29,18 @@ const ACTION_LABELS: Record<string, string> = {
   frontpage_updated: "تحديث الصفحة الأولى",
   media_uploaded: "رفع وسائط",
 };
+
+const QUICK_CREATE_SECTIONS: Array<{
+  type: "news" | "investigation" | "article" | "interview" | "story" | "data_report";
+  label: string;
+}> = [
+  { type: "news", label: "خبر" },
+  { type: "investigation", label: "تحقيق" },
+  { type: "article", label: "مقال" },
+  { type: "interview", label: "حوار" },
+  { type: "story", label: "قصة" },
+  { type: "data_report", label: "تقرير بيانات" },
+];
 
 function formatWesternNumber(value: number): string {
   return new Intl.NumberFormat("ar-EG-u-nu-latn").format(value);
@@ -73,7 +83,9 @@ async function StudioOverviewContent() {
     inReviewCountRes,
     scheduledTodayRes,
     publishedCountRes,
-    attentionRes,
+    reviewQueueRes,
+    scheduledQueueRes,
+    pitchQueueRes,
     activityRes,
   ] = await Promise.all([
     supabase
@@ -96,10 +108,22 @@ async function StudioOverviewContent() {
       .eq("status", "published"),
     supabase
       .from("articles")
-      .select("id, title, type, status, updated_at, scheduled_at")
-      .in("status", ["in_review", "changes_requested", "scheduled"])
+      .select("id, title, type, status, updated_at, scheduled_at, is_demo")
+      .in("status", ["in_review", "changes_requested"])
       .order("updated_at", { ascending: false })
-      .limit(10),
+      .limit(12),
+    supabase
+      .from("articles")
+      .select("id, title, type, status, updated_at, scheduled_at, is_demo")
+      .eq("status", "scheduled")
+      .order("scheduled_at", { ascending: true })
+      .limit(12),
+    supabase
+      .from("articles")
+      .select("id, title, type, status, updated_at, scheduled_at, is_demo")
+      .eq("status", "pitch")
+      .order("updated_at", { ascending: false })
+      .limit(12),
     allowActivity
       ? supabase
           .from("activity_log")
@@ -116,7 +140,9 @@ async function StudioOverviewContent() {
     { label: "منشورة", value: publishedCountRes.count ?? 0 },
   ];
 
-  const attentionRows: AttentionArticleRow[] = attentionRes.data ?? [];
+  const reviewRows: AttentionArticleRow[] = reviewQueueRes.data ?? [];
+  const scheduledRows: AttentionArticleRow[] = scheduledQueueRes.data ?? [];
+  const pitchRows: AttentionArticleRow[] = pitchQueueRes.data ?? [];
   const activityRows: ActivityEntry[] = activityRes.data ?? [];
 
   return (
@@ -142,6 +168,28 @@ async function StudioOverviewContent() {
           </Link>
         ) : null}
       </div>
+
+      {/* Quick-Create Section Shortcuts */}
+      {canCreateArticle(profile) ? (
+        <section
+          aria-label="بدء مادة جديدة حسب القسم"
+          className="flex flex-wrap items-center gap-2 rounded-[var(--radius-container)] border border-border-hairline bg-surface-elevated px-4 py-3"
+        >
+          <span className="me-1 text-[length:var(--text-caption)] font-semibold text-ink-secondary">
+            إنشاء سريع:
+          </span>
+          {QUICK_CREATE_SECTIONS.map((sec) => (
+            <Link
+              key={sec.type}
+              href={`/studio/articles/new?type=${sec.type}`}
+              className="inline-flex min-h-[34px] items-center gap-1.5 rounded-[var(--radius-pill)] border border-border-control bg-surface-canvas px-3 py-1 text-[length:var(--text-caption)] font-medium text-ink-primary transition-colors duration-[var(--motion-fast)] hover:border-accent-primary hover:text-accent-primary"
+            >
+              <Plus size={12} strokeWidth={1.75} aria-hidden="true" />
+              <span>{sec.label}</span>
+            </Link>
+          ))}
+        </section>
+      ) : null}
 
       {/* 4 Compact Status Counters in a single hairline strip */}
       <section
@@ -175,7 +223,7 @@ async function StudioOverviewContent() {
               id="attention-heading"
               className="text-[length:var(--text-h3)] font-semibold leading-[var(--leading-h3)] text-ink-primary"
             >
-              يحتاج انتباهك
+              طوابير العمل التحريري
             </h2>
             <Link
               href="/studio/articles"
@@ -185,7 +233,11 @@ async function StudioOverviewContent() {
             </Link>
           </div>
 
-          <StudioAttentionTable rows={attentionRows} />
+          <StudioDeskQueues
+            reviewRows={reviewRows}
+            scheduledRows={scheduledRows}
+            pitchRows={pitchRows}
+          />
         </section>
 
         <section aria-labelledby="activity-heading" className="space-y-4 xl:col-span-4">

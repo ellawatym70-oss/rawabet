@@ -19,7 +19,6 @@ import {
   deleteCollectionAction,
   deleteTagAction,
   saveAngleAction,
-  saveAxisAction,
   saveTagAction,
   updateFrontpageSlotsAction,
   upsertCollectionAction,
@@ -42,7 +41,6 @@ import { generateEditorialSlug } from "@/lib/editorial/helpers";
 import type {
   MediaAssetRow,
   TaxonomyAngle,
-  TaxonomyAxis,
 } from "@/lib/editorial/types";
 import type { Database } from "@/types/database";
 
@@ -82,10 +80,6 @@ export interface StudioCollectionItem {
   updated_at: string;
 }
 
-export interface StudioAxisFull extends TaxonomyAxis {
-  description: string;
-}
-
 export interface StudioTagRow {
   id: string;
   name: string;
@@ -96,7 +90,6 @@ export interface TaxonomyManagerClientProps {
   initialSlots: FrontpageSlotData[];
   publishedArticles: PublishedArticleOption[];
   collections: StudioCollectionItem[];
-  axes: StudioAxisFull[];
   angles: TaxonomyAngle[];
   tags: StudioTagRow[];
 }
@@ -151,7 +144,6 @@ export function TaxonomyManagerClient({
   initialSlots,
   publishedArticles,
   collections,
-  axes,
   angles,
   tags,
 }: TaxonomyManagerClientProps) {
@@ -301,57 +293,11 @@ export function TaxonomyManagerClient({
     router.refresh();
   }
 
-  // --- Tab 3: Axes, Angles & Tags modals ---
-  const [axisModalOpen, setAxisModalOpen] = useState(false);
-  const [editingAxisId, setEditingAxisId] = useState<string | null>(null);
-  const [axisName, setAxisName] = useState("");
-  const [axisSlug, setAxisSlug] = useState("");
-  const [axisDescription, setAxisDescription] = useState("");
-  const [axisSortOrder, setAxisSortOrder] = useState(0);
+  // --- Tab 3: Angles & Tags ---
   const [savingTaxonomy, setSavingTaxonomy] = useState(false);
 
   const [newAngleName, setNewAngleName] = useState("");
   const [newTagName, setNewTagName] = useState("");
-
-  function openEditAxis(axis: StudioAxisFull) {
-    setEditingAxisId(axis.id);
-    setAxisName(axis.name);
-    setAxisSlug(axis.slug);
-    setAxisDescription(axis.description);
-    setAxisSortOrder(axis.sort_order);
-    setAxisModalOpen(true);
-  }
-
-  function openCreateAxis() {
-    setEditingAxisId(null);
-    setAxisName("");
-    setAxisSlug("");
-    setAxisDescription("");
-    setAxisSortOrder(axes.length);
-    setAxisModalOpen(true);
-  }
-
-  async function handleSaveAxis() {
-    setSavingTaxonomy(true);
-    try {
-      const res = await saveAxisAction({
-        id: editingAxisId ?? undefined,
-        name: axisName,
-        slug: axisSlug,
-        description: axisDescription,
-        sort_order: axisSortOrder,
-      });
-      if (!res.ok) {
-        pushToast({ message: res.error ?? "تعذّر حفظ المحور.", tone: "danger" });
-        return;
-      }
-      setAxisModalOpen(false);
-      pushToast({ message: "تم حفظ بيانات المحور.", tone: "calm" });
-      router.refresh();
-    } finally {
-      setSavingTaxonomy(false);
-    }
-  }
 
   async function handleAddAngle(e: React.FormEvent) {
     e.preventDefault();
@@ -402,7 +348,7 @@ export function TaxonomyManagerClient({
           الصفحة الأولى والملفات والتصنيفات
         </h1>
         <p className="text-[length:var(--text-meta)] text-ink-secondary">
-          إدارة خانات الواجهة الافتتاحية، تجميع الملفات الصحفية، وتحديث المحاور والزوايا والوسوم.
+          إدارة خانات الواجهة الافتتاحية، تجميع الملفات الصحفية، وتحديث الموضوعات الدلالية والوسوم.
         </p>
       </div>
 
@@ -445,13 +391,18 @@ export function TaxonomyManagerClient({
           onClick={() => setActiveTab("taxonomy")}
           icon={<Tags size={15} strokeWidth={1.5} aria-hidden="true" />}
         >
-          المحاور والزوايا والوسوم
+          الموضوعات والوسوم
         </Button>
       </div>
 
       {/* TAB 1: FRONTPAGE CURATOR */}
       {activeTab === "curator" ? (
         <section aria-label="منسق الصفحة الأولى" className="space-y-5">
+          <StateNotice
+            variant="empty"
+            title="الترتيب الهجين للصفحة الأولى (تلقائي + تثبيت تحريري)"
+            description="تظهر المواد في الواجهة العامة تلقائياً بحسب تاريخ النشر الأحدث. الخانات الست أدناه اختيارية لتثبيت افتتاحية أو ثلاثي أو تحقيق أو ملف خاص؛ وعند ترك أي خانة على «غير معيّن (تلقائي حسب الأحدث)» تتغذّى الخانة آلياً بأحدث منشور."
+          />
           {publishedArticles.length === 0 ? (
             <StateNotice
               variant="empty"
@@ -623,74 +574,17 @@ export function TaxonomyManagerClient({
         </section>
       ) : null}
 
-      {/* TAB 3: AXES, ANGLES & TAGS */}
+      {/* TAB 3: ANGLES & TAGS */}
       {activeTab === "taxonomy" ? (
-        <section aria-label="المحاور والزوايا والوسوم" className="space-y-6">
-          {/* Axes */}
-          <div className="space-y-3 rounded-[var(--radius-container)] border border-border-hairline bg-surface-elevated p-5">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="space-y-0.5">
-                <h2 className="text-[length:var(--text-h3)] font-semibold text-ink-primary">
-                  المحاور الأساسية
-                </h2>
-                <p className="text-[length:var(--text-caption)] text-ink-secondary">
-                  تمثّل البنية الموضوعية الثابتة لروابط (الجسم التحريري الرئيس).
-                </p>
-              </div>
-              <Button
-                type="button"
-                variant="secondary"
-                size="studio"
-                onClick={openCreateAxis}
-                icon={<Plus size={14} strokeWidth={1.5} aria-hidden="true" />}
-              >
-                إضافة محور
-              </Button>
-            </div>
-
-            <div className="divide-y divide-border-hairline">
-              {axes.map((axis) => (
-                <div
-                  key={axis.id}
-                  className="flex flex-wrap items-center justify-between gap-3 py-3"
-                >
-                  <div className="space-y-0.5">
-                    <div className="flex items-center gap-2">
-                      <span className="font-semibold text-ink-primary">
-                        {axis.name}
-                      </span>
-                      <span className="text-[length:var(--text-caption)] text-ink-muted">
-                        <bdi>{axis.slug}</bdi>
-                      </span>
-                    </div>
-                    {axis.description ? (
-                      <p className="text-[length:var(--text-caption)] text-ink-secondary">
-                        {axis.description}
-                      </p>
-                    ) : null}
-                  </div>
-                  <Button
-                    type="button"
-                    variant="secondary"
-                    size="compact"
-                    onClick={() => openEditAxis(axis)}
-                    icon={<Pencil size={13} strokeWidth={1.5} aria-hidden="true" />}
-                  >
-                    تعديل
-                  </Button>
-                </div>
-              ))}
-            </div>
-          </div>
-
-          {/* Angles */}
+        <section aria-label="الموضوعات والوسوم" className="space-y-6">
+          {/* Angles (Optional Semantic Topics) */}
           <div className="space-y-4 rounded-[var(--radius-container)] border border-border-hairline bg-surface-elevated p-5">
             <div className="space-y-0.5">
               <h2 className="text-[length:var(--text-h3)] font-semibold text-ink-primary">
-                الزوايا الدلالية ({angles.length})
+                الموضوعات الدلالية ({angles.length})
               </h2>
               <p className="text-[length:var(--text-caption)] text-ink-secondary">
-                وسوم أفقية دقيقة لوصف أبعاد الظاهرة الرقمية (مثل التصميم الإقناعي، النوم، الطفولة).
+                تصنيفات موضوعية اختيارية تربط المواد بظواهر الرقمية وتُستخدم للتصفية والتجميع الأرشيفي.
               </p>
             </div>
 
@@ -1054,75 +948,6 @@ export function TaxonomyManagerClient({
         title="اختيار صورة غلاف الملف"
         onSelect={({ asset }) => setColCover(asset)}
       />
-
-      {/* Modal: Axis Create/Edit */}
-      <Modal
-        open={axisModalOpen}
-        onOpenChange={setAxisModalOpen}
-        title={editingAxisId ? "تعديل محور أساسي" : "إضافة محور جديد"}
-        size="md"
-        footer={
-          <div className="flex justify-end gap-2">
-            <Button
-              type="button"
-              variant="secondary"
-              size="studio"
-              onClick={() => setAxisModalOpen(false)}
-            >
-              إلغاء
-            </Button>
-            <Button
-              type="button"
-              variant="primary"
-              size="studio"
-              loading={savingTaxonomy}
-              disabled={axisName.trim().length < 2}
-              onClick={handleSaveAxis}
-            >
-              حفظ المحور
-            </Button>
-          </div>
-        }
-      >
-        <div className="space-y-4">
-          <FormField htmlFor="axis-name-input" label="اسم المحور">
-            <Input
-              id="axis-name-input"
-              density="studio"
-              value={axisName}
-              onChange={(e) => setAxisName(e.target.value)}
-            />
-          </FormField>
-          <FormField htmlFor="axis-slug-input" label="الرابط الدائم (Slug)">
-            <Input
-              id="axis-slug-input"
-              density="studio"
-              value={axisSlug}
-              onChange={(e) => setAxisSlug(e.target.value)}
-            />
-          </FormField>
-          <FormField htmlFor="axis-desc-input" label="الوصف التعريفي">
-            <Textarea
-              id="axis-desc-input"
-              density="studio"
-              rows={3}
-              value={axisDescription}
-              onChange={(e) => setAxisDescription(e.target.value)}
-            />
-          </FormField>
-          <FormField htmlFor="axis-sort-input" label="ترتيب العرض">
-            <Input
-              id="axis-sort-input"
-              type="number"
-              density="studio"
-              value={String(axisSortOrder)}
-              onChange={(e) =>
-                setAxisSortOrder(Number.parseInt(e.target.value || "0", 10) || 0)
-              }
-            />
-          </FormField>
-        </div>
-      </Modal>
     </div>
   );
 }

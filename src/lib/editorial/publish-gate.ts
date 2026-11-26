@@ -6,15 +6,24 @@ export type GateArticleType =
   | "story"
   | "data_report";
 
+export interface GateTypeDataLike {
+  source_name?: unknown;
+  question?: unknown;
+  methodology?: unknown;
+  guest_name?: unknown;
+  guest_role?: unknown;
+  data_source?: unknown;
+}
+
 export interface PublishChecklistInput {
   title: string;
   excerpt: string;
   type: GateArticleType;
-  axisIds: readonly string[];
   contentText: string;
   contentJson: unknown;
   coverMediaId: string | null;
   coverAltText?: string | null;
+  typeData?: GateTypeDataLike | null;
   sources: ReadonlyArray<{
     title: string;
     url?: string | null;
@@ -25,9 +34,10 @@ export interface PublishChecklistInput {
 
 export type ChecklistKey =
   | "title_and_excerpt"
-  | "type_and_axis"
+  | "type_selected"
   | "body_content"
   | "cover_alt_text"
+  | "type_requirements"
   | "source_attribution"
   | "facts_reviewed"
   | "author_attribution"
@@ -55,11 +65,19 @@ const VALID_ARTICLE_TYPES = new Set<GateArticleType>([
   "data_report",
 ]);
 
-interface PullStatCandidate {
+interface SourceAttributedNodeAttrs {
+  nodeType: string;
   sourceName?: unknown;
 }
 
-function collectPullStatNodes(node: unknown, out: PullStatCandidate[]): void {
+function hasText(val: unknown): boolean {
+  return typeof val === "string" && val.trim().length > 0;
+}
+
+function collectAttributedNodes(
+  node: unknown,
+  out: SourceAttributedNodeAttrs[]
+): void {
   if (!node || typeof node !== "object") return;
   const candidate = node as {
     type?: unknown;
@@ -67,25 +85,91 @@ function collectPullStatNodes(node: unknown, out: PullStatCandidate[]): void {
     content?: unknown[];
   };
 
-  if (candidate.type === "pullStatBlock") {
+  if (
+    candidate.type === "pullStatBlock" ||
+    candidate.type === "dataChartBlock"
+  ) {
     const attrs =
       candidate.attrs && typeof candidate.attrs === "object"
-        ? (candidate.attrs as PullStatCandidate)
+        ? (candidate.attrs as { sourceName?: unknown })
         : {};
-    out.push(attrs);
+    out.push({ nodeType: candidate.type, sourceName: attrs.sourceName });
   }
 
   if (Array.isArray(candidate.content)) {
     for (const child of candidate.content) {
-      collectPullStatNodes(child, out);
+      collectAttributedNodes(child, out);
     }
   }
 }
 
+function evaluateTypeRequirements(
+  type: GateArticleType,
+  typeData: GateTypeDataLike | null | undefined,
+  validSourcesCount: number
+): { passed: boolean; required: boolean; label: string; hint?: string } {
+  const td = typeData ?? {};
+
+  switch (type) {
+    case "investigation": {
+      const ok = hasText(td.question) || hasText(td.methodology);
+      return {
+        label: "متطلبات التحقيق (سؤال التحقيق أو المنهجية)",
+        passed: ok,
+        required: true,
+        hint: ok
+          ? undefined
+          : "أدخل «سؤال التحقيق» أو وصف «المنهجية» في خصائص القسم.",
+      };
+    }
+    case "interview": {
+      const ok = hasText(td.guest_name) && hasText(td.guest_role);
+      return {
+        label: "متطلبات الحوار (اسم الضيف وصفته)",
+        passed: ok,
+        required: true,
+        hint: ok
+          ? undefined
+          : "أدخل اسم الضيف وصفته التعريفية في حقول الحوار.",
+      };
+    }
+    case "data_report": {
+      const ok = hasText(td.data_source);
+      return {
+        label: "متطلبات تقرير البيانات (مصدر البيانات الرئيس)",
+        passed: ok,
+        required: true,
+        hint: ok
+          ? undefined
+          : "حدّد الجهة المصدرية للبيانات في حقول تقرير البيانات.",
+      };
+    }
+    case "news": {
+      const ok = hasText(td.source_name) || validSourcesCount >= 1;
+      return {
+        label: "مصدر الخبر (المصدر المباشر أو قائمة المصادر)",
+        passed: ok,
+        required: true,
+        hint: ok
+          ? undefined
+          : "أضف اسم مصدر الخبر في البيانات التحريرية أو مصدراً في صندوق المصادر.",
+      };
+    }
+    default:
+      return {
+        label: "استيفاء بنية القسم المختار",
+        passed: true,
+        required: false,
+      };
+  }
+}
+
 /**
- * Pure deterministic Pre-Publish Quality Gate matching rawabet_prd.md §7.5.
- * Ensures editorial completeness, conditional Alt Text on covers, and strict
- * source attribution for investigations, data reports, and pullStat blocks.
+ * Type-Aware Pre-Publish Quality Gate:
+ * - Removes mandatory internal axes (`الأسباب/المخاطر/الحلول`).
+ * - Enforces format-specific requirements for investigation, interview, data_report, and news.
+ * - Requires cover Alt Text when a cover image is attached, and strict attribution
+ *   for pullStatBlock / dataChartBlock blocks and investigative/data pieces.
  */
 export function evaluatePublishChecklist(
   input: PublishChecklistInput
@@ -94,9 +178,7 @@ export function evaluatePublishChecklist(
   const excerptLen = input.excerpt.trim().length;
   const hasValidTitleAndExcerpt = titleLen >= 5 && excerptLen >= 15;
 
-  const hasValidTypeAndAxis =
-    VALID_ARTICLE_TYPES.has(input.type) && input.axisIds.length >= 1;
-
+  const hasValidType = VALID_ARTICLE_TYPES.has(input.type);
   const hasEnoughBody = input.contentText.trim().length >= 30;
 
   const hasCover = Boolean(input.coverMediaId);
@@ -104,35 +186,43 @@ export function evaluatePublishChecklist(
     ? true
     : Boolean(input.coverAltText && input.coverAltText.trim().length > 0);
 
-  const pullStatNodes: PullStatCandidate[] = [];
-  collectPullStatNodes(input.contentJson, pullStatNodes);
+  const attributedNodes: SourceAttributedNodeAttrs[] = [];
+  collectAttributedNodes(input.contentJson, attributedNodes);
 
   const validSourcesCount = input.sources.filter(
     (s) => s.title.trim().length > 0
   ).length;
 
-  const requiresSourceAttribution =
-    input.type === "investigation" ||
-    input.type === "data_report" ||
-    pullStatNodes.length > 0;
-
-  const allPullStatsAttributed = pullStatNodes.every(
-    (node) =>
-      typeof node.sourceName === "string" && node.sourceName.trim().length > 0
+  const typeReqs = evaluateTypeRequirements(
+    input.type,
+    input.typeData,
+    validSourcesCount
   );
 
-  const sourceAttributionPassed = requiresSourceAttribution
-    ? validSourcesCount >= 1 && allPullStatsAttributed
-    : validSourcesCount >= 1;
+  const newsHasDirectSource =
+    input.type === "news" && hasText(input.typeData?.source_name);
 
-  const sourceHint = !requiresSourceAttribution
-    ? validSourcesCount >= 1
+  const requiresSourcesBox =
+    input.type === "investigation" ||
+    input.type === "data_report" ||
+    attributedNodes.length > 0;
+
+  const allNodesHaveSourceName = attributedNodes.every((node) =>
+    hasText(node.sourceName)
+  );
+
+  const sourceAttributionPassed = requiresSourcesBox
+    ? validSourcesCount >= 1 && allNodesHaveSourceName
+    : validSourcesCount >= 1 || newsHasDirectSource;
+
+  const sourceHint = !requiresSourcesBox
+    ? sourceAttributionPassed
       ? undefined
       : "إضافة مصدر موثوق تعزّز مصداقية المادة."
-    : !allPullStatsAttributed
-      ? "كل كتلة رقم مهم داخل المتن تتطلب اسم مصدر موثّق."
+    : !allNodesHaveSourceName
+      ? "كل كتلة رقم أو رسم بياني داخل المتن تتطلب اسم مصدر موثّق."
       : validSourcesCount < 1
-        ? "التحقيقات وتقارير البيانات والأرقام الموثقة تتطلب مصدراً واحداً على الأقل في صندوق المصادر."
+        ? "التحقيقات وتقارير البيانات والأرقام/الرسوم الموثقة تتطلب مصدراً واحداً على الأقل في صندوق المصادر."
         : undefined;
 
   const items: ChecklistItem[] = [
@@ -146,13 +236,11 @@ export function evaluatePublishChecklist(
         : "أدخل عنواناً لا يقل عن 5 أحرف وملخصاً واضحاً لا يقل عن 15 حرفاً.",
     },
     {
-      key: "type_and_axis",
-      label: "تحديد نوع المادة ومحور واحد على الأقل",
-      passed: hasValidTypeAndAxis,
+      key: "type_selected",
+      label: "تحديد القسم والنوع الصحفي",
+      passed: hasValidType,
       required: true,
-      hint: hasValidTypeAndAxis
-        ? undefined
-        : "حدد نوع المادة واختر محوراً واحداً على الأقل من البيانات التحريرية.",
+      hint: hasValidType ? undefined : "حدد القسم الصحفي للمادة.",
     },
     {
       key: "body_content",
@@ -175,10 +263,17 @@ export function evaluatePublishChecklist(
           : "صورة الغلاف المختارة تفتقر إلى وصف بديل (Alt Text).",
     },
     {
+      key: "type_requirements",
+      label: typeReqs.label,
+      passed: typeReqs.passed,
+      required: typeReqs.required,
+      hint: typeReqs.hint,
+    },
+    {
       key: "source_attribution",
       label: "إسناد الأرقام والدراسات إلى مصادر موثقة",
       passed: sourceAttributionPassed,
-      required: requiresSourceAttribution,
+      required: requiresSourcesBox,
       hint: sourceHint,
     },
     {

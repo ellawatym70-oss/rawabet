@@ -7,7 +7,11 @@ import type {
   EditorialArticleStatus,
   EditorialArticleType,
 } from "@/components/ui/Badge";
-import { canCreateArticle } from "@/lib/auth/rbac";
+import {
+  canArchiveOrUnpublish,
+  canCreateArticle,
+  canDeleteArticle,
+} from "@/lib/auth/rbac";
 import { requireEditorialUser } from "@/lib/auth/session";
 import { createClient } from "@/lib/supabase/server";
 
@@ -36,7 +40,8 @@ interface StudioArticlesPageProps {
     q?: string;
     status?: string;
     type?: string;
-    axis?: string;
+    angle?: string;
+    demo?: string;
   }>;
 }
 
@@ -52,8 +57,9 @@ async function ArticlesListLoader({ searchParams }: StudioArticlesPageProps) {
     typeof rawParams.status === "string" ? rawParams.status.trim() : "";
   const typeParam =
     typeof rawParams.type === "string" ? rawParams.type.trim() : "";
-  const axisParam =
-    typeof rawParams.axis === "string" ? rawParams.axis.trim() : "";
+  const angleParam =
+    typeof rawParams.angle === "string" ? rawParams.angle.trim() : "";
+  const demoOnly = rawParams.demo === "1";
 
   const statusFilter = VALID_STATUSES.has(
     statusParam as EditorialArticleStatus
@@ -66,32 +72,38 @@ async function ArticlesListLoader({ searchParams }: StudioArticlesPageProps) {
 
   const supabase = await createClient();
 
-  const { data: axesList } = await supabase
-    .from("axes")
-    .select("id, name, slug, sort_order")
-    .order("sort_order", { ascending: true });
+  const [{ data: anglesList }, demoCountRes] = await Promise.all([
+    supabase
+      .from("angles")
+      .select("id, name, slug, sort_order")
+      .order("sort_order", { ascending: true }),
+    supabase
+      .from("articles")
+      .select("id", { count: "exact", head: true })
+      .eq("is_demo", true),
+  ]);
 
-  const axes = axesList ?? [];
-  const selectedAxis = axes.find((item) => item.slug === axisParam);
+  const angles = anglesList ?? [];
+  const selectedAngle = angles.find((item) => item.slug === angleParam);
 
-  let allowedIdsByAxis: string[] | null = null;
-  if (axisParam && selectedAxis) {
-    const { data: axisLinks } = await supabase
-      .from("article_axes")
+  let allowedIdsByAngle: string[] | null = null;
+  if (angleParam && selectedAngle) {
+    const { data: angleLinks } = await supabase
+      .from("article_angles")
       .select("article_id")
-      .eq("axis_id", selectedAxis.id);
-    allowedIdsByAxis = (axisLinks ?? []).map((link) => link.article_id);
-  } else if (axisParam && !selectedAxis) {
-    allowedIdsByAxis = [];
+      .eq("angle_id", selectedAngle.id);
+    allowedIdsByAngle = (angleLinks ?? []).map((link) => link.article_id);
+  } else if (angleParam && !selectedAngle) {
+    allowedIdsByAngle = [];
   }
 
   let rows: ArticleListRow[] = [];
 
-  if (allowedIdsByAxis === null || allowedIdsByAxis.length > 0) {
+  if (allowedIdsByAngle === null || allowedIdsByAngle.length > 0) {
     let query = supabase
       .from("articles")
       .select(
-        "id, title, slug, type, status, updated_at, published_at, scheduled_at, reading_time_min, created_by"
+        "id, title, slug, type, status, updated_at, published_at, scheduled_at, reading_time_min, created_by, is_demo"
       )
       .order("updated_at", { ascending: false })
       .limit(100);
@@ -102,6 +114,9 @@ async function ArticlesListLoader({ searchParams }: StudioArticlesPageProps) {
     if (typeFilter) {
       query = query.eq("type", typeFilter);
     }
+    if (demoOnly) {
+      query = query.eq("is_demo", true);
+    }
     if (q) {
       const sanitized = q.replace(/[,%()]/g, " ").trim();
       if (sanitized) {
@@ -110,8 +125,8 @@ async function ArticlesListLoader({ searchParams }: StudioArticlesPageProps) {
         );
       }
     }
-    if (allowedIdsByAxis !== null) {
-      query = query.in("id", allowedIdsByAxis);
+    if (allowedIdsByAngle !== null) {
+      query = query.in("id", allowedIdsByAngle);
     }
 
     const { data: articlesData } = await query;
@@ -123,35 +138,41 @@ async function ArticlesListLoader({ searchParams }: StudioArticlesPageProps) {
         new Set(rawArticles.map((a) => a.created_by))
       );
 
-      const [creatorsRes, articleAxesRes] = await Promise.all([
+      const [creatorsRes, articleAnglesRes] = await Promise.all([
         supabase
           .from("profiles")
           .select("id, full_name")
           .in("id", creatorIds),
         supabase
-          .from("article_axes")
-          .select("article_id, axis_id")
+          .from("article_angles")
+          .select("article_id, angle_id")
           .in("article_id", articleIds),
       ]);
 
       const creatorMap = new Map(
         (creatorsRes.data ?? []).map((p) => [p.id, p.full_name])
       );
-      const axisNameMap = new Map(axes.map((ax) => [ax.id, ax.name]));
-      const articleAxesMap = new Map<string, string[]>();
+      const angleNameMap = new Map(angles.map((ang) => [ang.id, ang.name]));
+      const articleAnglesMap = new Map<string, string[]>();
 
-      for (const link of articleAxesRes.data ?? []) {
-        const axName = axisNameMap.get(link.axis_id);
-        if (!axName) continue;
-        const list = articleAxesMap.get(link.article_id) ?? [];
-        list.push(axName);
-        articleAxesMap.set(link.article_id, list);
+      for (const link of articleAnglesRes.data ?? []) {
+        const angName = angleNameMap.get(link.angle_id);
+        if (!angName) continue;
+        const list = articleAnglesMap.get(link.article_id) ?? [];
+        list.push(angName);
+        articleAnglesMap.set(link.article_id, list);
       }
 
       rows = rawArticles.map((article) => ({
         ...article,
+        is_demo: Boolean(article.is_demo),
+        canDelete: canDeleteArticle(
+          auth.profile,
+          article.created_by,
+          article.status
+        ),
         creatorName: creatorMap.get(article.created_by) ?? "كاتب في روابط",
-        axesNames: articleAxesMap.get(article.id) ?? [],
+        angleNames: articleAnglesMap.get(article.id) ?? [],
       }));
     }
   }
@@ -159,13 +180,16 @@ async function ArticlesListLoader({ searchParams }: StudioArticlesPageProps) {
   return (
     <ArticlesListClient
       rows={rows}
-      axes={axes}
+      angles={angles}
       canCreate={canCreateArticle(auth.profile)}
+      canBulkArchive={canArchiveOrUnpublish(auth.profile)}
+      hasDemoArticles={(demoCountRes.count ?? 0) > 0}
       initialFilters={{
         q,
         status: statusFilter,
         type: typeFilter,
-        axis: selectedAxis ? selectedAxis.slug : axisParam,
+        angle: selectedAngle ? selectedAngle.slug : angleParam,
+        demoOnly,
       }}
     />
   );

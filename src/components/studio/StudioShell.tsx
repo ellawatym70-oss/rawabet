@@ -24,6 +24,7 @@ import { Button } from "@/components/ui/Button";
 import { ToastProvider } from "@/components/ui/Toast";
 import { signOutAction } from "@/lib/auth/actions";
 import {
+  canManageDemoContent,
   canManageTaxonomyAndCollections,
   canManageUsers,
   canReviewFacts,
@@ -133,7 +134,7 @@ export function StudioShell({
       href: "/studio/settings",
       label: "الإعدادات",
       Icon: Settings,
-      visible: canManageUsers(profile),
+      visible: canManageUsers(profile) || canManageDemoContent(profile),
     },
   ];
 

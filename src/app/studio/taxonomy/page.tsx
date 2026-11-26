@@ -24,7 +24,7 @@ async function StudioTaxonomyLoader() {
       <StateNotice
         variant="error"
         title="ليست لديك صلاحية إدارة الصفحة الأولى والتصنيفات"
-        description="تنسيق الصفحة الأولى والملفات والمحاور متاح لرئيس التحرير ومدير النظام فقط."
+        description="تنسيق الصفحة الأولى والملفات والموضوعات متاح لرئيس التحرير ومدير النظام فقط."
         actionLabel="العودة إلى اليوم"
         actionHref="/studio"
       />
@@ -38,7 +38,6 @@ async function StudioTaxonomyLoader() {
     articlesRes,
     collectionsRes,
     collectionItemsRes,
-    axesRes,
     anglesRes,
     tagsRes,
   ] = await Promise.all([
@@ -60,10 +59,6 @@ async function StudioTaxonomyLoader() {
     supabase
       .from("collection_items")
       .select("collection_id, article_id, sort_order")
-      .order("sort_order", { ascending: true }),
-    supabase
-      .from("axes")
-      .select("id, name, slug, description, sort_order")
       .order("sort_order", { ascending: true }),
     supabase
       .from("angles")
@@ -118,7 +113,6 @@ async function StudioTaxonomyLoader() {
       initialSlots={initialSlots}
       publishedArticles={publishedArticles}
       collections={collections}
-      axes={axesRes.data ?? []}
       angles={anglesRes.data ?? []}
       tags={tagsRes.data ?? []}
     />

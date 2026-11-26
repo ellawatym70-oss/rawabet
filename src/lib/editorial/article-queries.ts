@@ -1,10 +1,13 @@
-import type { EditorialProfile } from "@/lib/auth/rbac";
+import type { EditorialProfile, UserRole } from "@/lib/auth/rbac";
 import type {
   ArticleRevisionItem,
   ArticleSeoMeta,
   ArticleSourceInput,
   ArticleTypeData,
+  AuthorAssignment,
+  AuthorRole,
   EditableArticlePayload,
+  EditorialTeamOption,
   MediaAssetRow,
   ReviewNoteItem,
   TaxonomyAngle,
@@ -15,11 +18,12 @@ import { createClient } from "@/lib/supabase/server";
 export interface LoadedStudioTaxonomy {
   axes: TaxonomyAxis[];
   angles: TaxonomyAngle[];
+  teamMembers: EditorialTeamOption[];
 }
 
 export async function loadStudioTaxonomy(): Promise<LoadedStudioTaxonomy> {
   const supabase = await createClient();
-  const [axesRes, anglesRes] = await Promise.all([
+  const [axesRes, anglesRes, profilesRes] = await Promise.all([
     supabase
       .from("axes")
       .select("id, name, slug, sort_order")
@@ -28,11 +32,23 @@ export async function loadStudioTaxonomy(): Promise<LoadedStudioTaxonomy> {
       .from("angles")
       .select("id, name, slug, sort_order")
       .order("sort_order", { ascending: true }),
+    supabase
+      .from("profiles")
+      .select("id, full_name, role, can_review_facts")
+      .eq("is_active", true)
+      .in("role", ["admin", "editor_in_chief", "editor", "writer"])
+      .order("full_name", { ascending: true }),
   ]);
 
   return {
     axes: axesRes.data ?? [],
     angles: anglesRes.data ?? [],
+    teamMembers: (profilesRes.data ?? []).map((p) => ({
+      id: p.id,
+      full_name: p.full_name || "عضو تحرير",
+      role: p.role as UserRole,
+      can_review_facts: p.can_review_facts,
+    })),
   };
 }
 
@@ -50,7 +66,7 @@ export async function loadEditableArticle(
   const { data: row, error } = await supabase
     .from("articles")
     .select(
-      "id, type, status, title, subtitle, excerpt, slug, content_json, cover_media_id, reading_time_min, type_data, seo_meta, version, created_by, updated_at, published_at, scheduled_at, facts_reviewed, facts_reviewed_at, facts_reviewed_by"
+      "id, type, status, kicker, title, subtitle, excerpt, slug, content_json, cover_media_id, reading_time_min, type_data, seo_meta, version, created_by, updated_at, published_at, scheduled_at, facts_reviewed, facts_reviewed_at, facts_reviewed_by, is_demo"
     )
     .eq("id", articleId)
     .maybeSingle();
@@ -71,8 +87,9 @@ export async function loadEditableArticle(
   ] = await Promise.all([
     supabase
       .from("article_authors")
-      .select("user_id")
-      .eq("article_id", articleId),
+      .select("user_id, author_role, sort_order")
+      .eq("article_id", articleId)
+      .order("sort_order", { ascending: true }),
     supabase
       .from("article_axes")
       .select("axis_id")
@@ -120,11 +137,13 @@ export async function loadEditableArticle(
       .limit(30),
   ]);
 
+  const rawAuthors = authorsRes.data ?? [];
   const rawNotes = notesRes.data ?? [];
   const rawRevisions = revisionsRes.data ?? [];
 
   const profileIdsToResolve = Array.from(
     new Set([
+      ...rawAuthors.map((a) => a.user_id),
       ...rawNotes.map((n) => n.author_id),
       ...rawRevisions
         .map((r) => r.editor_id)
@@ -142,6 +161,13 @@ export async function loadEditableArticle(
       profileNameMap.set(p.id, p.full_name || "عضو تحرير");
     }
   }
+
+  const authors: AuthorAssignment[] = rawAuthors.map((a, idx) => ({
+    user_id: a.user_id,
+    full_name: profileNameMap.get(a.user_id) ?? "كاتب في روابط",
+    author_role: a.author_role as AuthorRole,
+    sort_order: a.sort_order ?? idx,
+  }));
 
   const reviewNotes: ReviewNoteItem[] = rawNotes.map((n) => ({
     id: n.id,
@@ -173,7 +199,7 @@ export async function loadEditableArticle(
     created_at: r.created_at,
   }));
 
-  const isCoAuthor = (authorsRes.data ?? []).some(
+  const isCoAuthor = rawAuthors.some(
     (author) => author.user_id === profile.id
   );
 
@@ -225,6 +251,7 @@ export async function loadEditableArticle(
       id: row.id,
       type: row.type,
       status: row.status,
+      kicker: row.kicker ?? "",
       title: row.title,
       subtitle: row.subtitle,
       excerpt: row.excerpt,
@@ -242,7 +269,9 @@ export async function loadEditableArticle(
       facts_reviewed: row.facts_reviewed,
       facts_reviewed_at: row.facts_reviewed_at,
       facts_reviewed_by: row.facts_reviewed_by,
-      hasAuthor: (authorsRes.data?.length ?? 0) > 0 || Boolean(row.created_by),
+      is_demo: row.is_demo,
+      hasAuthor: authors.length > 0 || Boolean(row.created_by),
+      authors,
       axisIds: (axesRes.data ?? []).map((a) => a.axis_id),
       angleIds: (anglesRes.data ?? []).map((a) => a.angle_id),
       tags: tagNames,

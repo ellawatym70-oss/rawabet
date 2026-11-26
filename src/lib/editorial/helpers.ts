@@ -80,10 +80,59 @@ function collectTipTapText(node: TipTapNodeLike | null | undefined, parts: strin
       }
       break;
     case "image":
+    case "editorialImage":
       if (attrs) {
         pushNonEmptyString(parts, attrs.alt);
         pushNonEmptyString(parts, attrs.caption);
         pushNonEmptyString(parts, attrs.credit);
+      }
+      break;
+    case "chapterBreak":
+      if (attrs) {
+        pushNonEmptyString(parts, attrs.label);
+        pushNonEmptyString(parts, attrs.title);
+      }
+      break;
+    case "calloutBox":
+      if (attrs) {
+        pushNonEmptyString(parts, attrs.title);
+        pushNonEmptyString(parts, attrs.body);
+        pushNonEmptyString(parts, attrs.sourceLabel);
+      }
+      break;
+    case "timelineBlock":
+      if (attrs) {
+        pushNonEmptyString(parts, attrs.title);
+        if (Array.isArray(attrs.items)) {
+          for (const item of attrs.items) {
+            if (item && typeof item === "object") {
+              const entry = item as Record<string, unknown>;
+              pushNonEmptyString(parts, entry.date);
+              pushNonEmptyString(parts, entry.heading);
+              pushNonEmptyString(parts, entry.detail);
+            }
+          }
+        }
+      }
+      break;
+    case "dataChartBlock":
+      if (attrs) {
+        pushNonEmptyString(parts, attrs.title);
+        pushNonEmptyString(parts, attrs.unit);
+        pushNonEmptyString(parts, attrs.sourceName);
+        if (Array.isArray(attrs.rows)) {
+          for (const row of attrs.rows) {
+            if (row && typeof row === "object") {
+              const entry = row as Record<string, unknown>;
+              pushNonEmptyString(parts, entry.label);
+            }
+          }
+        }
+      }
+      break;
+    case "relatedArticleBlock":
+      if (attrs) {
+        pushNonEmptyString(parts, attrs.title);
       }
       break;
     default:

@@ -62,6 +62,60 @@ describe("Editorial domain helpers", () => {
             credit: "روابط",
           },
         },
+        {
+          type: "editorialImage",
+          attrs: {
+            mediaId: "media-2",
+            src: "https://example.org/hero.png",
+            alt: "غرفة دراسة خالية من الهواتف",
+            caption: "لقطة من فصل الدراسة الهادئ",
+            credit: "عدسة محمد طارق",
+            layout: "wide",
+          },
+        },
+        {
+          type: "chapterBreak",
+          attrs: { label: "الفصل الثاني", title: "اقتصاد الإشعارات" },
+        },
+        {
+          type: "calloutBox",
+          attrs: {
+            variant: "methodology",
+            title: "كيف فحصنا التطبيقات؟",
+            body: "راقبنا 20 تطبيقاً لمدة 14 يوماً.",
+            sourceLabel: "وثيقة المختبر",
+          },
+        },
+        {
+          type: "timelineBlock",
+          attrs: {
+            title: "تطور الميزة",
+            items: [
+              {
+                date: "2018",
+                heading: "إطلاق السحب اللانهائي",
+                detail: "تضاعف متوسط البقاء اليومي",
+              },
+            ],
+          },
+        },
+        {
+          type: "dataChartBlock",
+          attrs: {
+            title: "متوسط الساعات اليومية",
+            unit: "ساعة",
+            sourceName: "مرصد الشباب",
+            rows: [{ label: "المراهقون", value: 5.4 }],
+          },
+        },
+        {
+          type: "relatedArticleBlock",
+          attrs: {
+            articleId: "art-1",
+            slug: "related-slug",
+            title: "قصة سبعة أيام بلا شاشات",
+          },
+        },
         { type: "editorialDivider" },
       ],
     };
@@ -77,6 +131,14 @@ describe("Editorial domain helpers", () => {
     assert.ok(text.includes("يؤخران إفراز الميلاتونين"));
     assert.ok(text.includes("شهادة ميدانية حول قطع الإشعارات"));
     assert.ok(text.includes("هاتف موضوع في غرفة هادئة"));
+    assert.ok(text.includes("لقطة من فصل الدراسة الهادئ"));
+    assert.ok(text.includes("عدسة محمد طارق"));
+    assert.ok(text.includes("اقتصاد الإشعارات"));
+    assert.ok(text.includes("كيف فحصنا التطبيقات؟"));
+    assert.ok(text.includes("تطور الميزة"));
+    assert.ok(text.includes("إطلاق السحب اللانهائي"));
+    assert.ok(text.includes("مرصد الشباب"));
+    assert.ok(text.includes("قصة سبعة أيام بلا شاشات"));
     assert.equal(extractPlainTextFromTipTap(null), "");
     assert.equal(extractPlainTextFromTipTap({}), "");
   });

@@ -2,10 +2,12 @@ import type {
   EditorialArticleStatus,
   EditorialArticleType,
 } from "@/components/ui/Badge";
+import type { UserRole } from "@/lib/auth/rbac";
 import { getPublicSupabaseEnv } from "@/lib/env";
 import type { Database } from "@/types/database";
 
 export type SourceKind = Database["public"]["Enums"]["source_kind"];
+export type AuthorRole = Database["public"]["Enums"]["author_role"];
 
 export interface MediaAssetRow {
   id: string;
@@ -39,6 +41,20 @@ export interface TaxonomyAngle {
   sort_order: number;
 }
 
+export interface EditorialTeamOption {
+  id: string;
+  full_name: string;
+  role: UserRole;
+  can_review_facts: boolean;
+}
+
+export interface AuthorAssignment {
+  user_id: string;
+  full_name?: string;
+  author_role: AuthorRole;
+  sort_order: number;
+}
+
 export interface ArticleSourceInput {
   id?: string;
   kind: SourceKind;
@@ -50,25 +66,48 @@ export interface ArticleSourceInput {
   sort_order: number;
 }
 
+export type ArticleSubtype =
+  | "opinion"
+  | "analysis"
+  | "study_review"
+  | "cultural_critique";
+
+export type StoryFormat = "human_story" | "experiment" | "diary" | "portrait";
+
 export interface ArticleTypeData {
+  // Common highlights
+  highlights?: string[];
   // news
   source_name?: string;
   location?: string;
+  update_note?: string;
+  // article
+  article_subtype?: ArticleSubtype | "";
+  show_opinion_disclaimer?: boolean;
   // investigation
   question?: string;
   methodology?: string;
   started_at?: string;
+  right_of_reply_status?: string;
   // interview
   guest_name?: string;
   guest_role?: string;
   guest_bio?: string;
+  guest_media_id?: string;
+  guest_media_url?: string;
   interview_date?: string;
+  lead_quote?: string;
   // story
+  story_format?: StoryFormat | "";
   narrator?: string;
   duration?: string;
+  privacy_names_changed?: boolean;
   // data_report
   data_source?: string;
   collected_at?: string;
+  sample_size?: string;
+  dataset_url?: string;
+  methodology_note?: string;
 }
 
 export interface ArticleSeoMeta {
@@ -105,6 +144,7 @@ export interface EditableArticlePayload {
   id: string;
   type: EditorialArticleType;
   status: EditorialArticleStatus;
+  kicker: string;
   title: string;
   subtitle: string;
   excerpt: string;
@@ -122,7 +162,9 @@ export interface EditableArticlePayload {
   facts_reviewed: boolean;
   facts_reviewed_at: string | null;
   facts_reviewed_by: string | null;
+  is_demo?: boolean;
   hasAuthor: boolean;
+  authors: AuthorAssignment[];
   axisIds: string[];
   angleIds: string[];
   tags: string[];
@@ -138,6 +180,12 @@ export const SOURCE_KIND_LABELS: Record<SourceKind, string> = {
   interview: "مقابلة",
   link: "مرجع إلكتروني",
   data: "مجموعة بيانات",
+};
+
+export const AUTHOR_ROLE_LABELS: Record<AuthorRole, string> = {
+  primary: "كاتب رئيسي",
+  co_author: "مشارك",
+  fact_checker: "مدقّق حقائق",
 };
 
 /**

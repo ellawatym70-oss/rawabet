@@ -2,7 +2,12 @@
 
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
-import { canCreateArticle, canEditArticle } from "@/lib/auth/rbac";
+import {
+  canArchiveOrUnpublish,
+  canCreateArticle,
+  canDeleteArticle,
+  canEditArticle,
+} from "@/lib/auth/rbac";
 import { getCurrentEditorialUser } from "@/lib/auth/session";
 import { revalidateEditorialContent } from "@/lib/cache/tags";
 import {
@@ -10,7 +15,10 @@ import {
   extractPlainTextFromTipTap,
   generateEditorialSlug,
 } from "@/lib/editorial/helpers";
-import type { ArticleSourceInput } from "@/lib/editorial/types";
+import type {
+  ArticleSourceInput,
+  AuthorAssignment,
+} from "@/lib/editorial/types";
 import { createClient } from "@/lib/supabase/server";
 import type { Json } from "@/types/database";
 
@@ -67,10 +75,17 @@ const sourceInputSchema = z.object({
   sort_order: z.number().int().min(0).default(0),
 });
 
+const authorAssignmentSchema = z.object({
+  user_id: z.uuid(),
+  author_role: z.enum(["primary", "co_author", "fact_checker"]).default("co_author"),
+  sort_order: z.number().int().min(0).default(0),
+});
+
 const draftPayloadSchema = z.object({
   id: z.uuid().optional(),
   expectedVersion: z.number().int().min(1).optional(),
   type: articleTypeSchema.default("article"),
+  kicker: z.string().trim().max(120).default(""),
   title: z
     .string()
     .trim()
@@ -91,6 +106,7 @@ const draftPayloadSchema = z.object({
       meta_description: z.string().trim().max(400).optional(),
     })
     .default({}),
+  authors: z.array(authorAssignmentSchema).optional(),
   axisIds: z.array(z.uuid()).default([]),
   angleIds: z.array(z.uuid()).default([]),
   tags: z.array(z.string().trim().min(1).max(80)).default([]),
@@ -119,11 +135,23 @@ export interface SaveArticleResult {
   savedSources?: ArticleSourceInput[];
 }
 
-function sanitizeTypeData(raw: Record<string, unknown>): Record<string, string> {
-  const clean: Record<string, string> = {};
+function sanitizeTypeData(
+  raw: Record<string, unknown>
+): Record<string, string | boolean | string[]> {
+  const clean: Record<string, string | boolean | string[]> = {};
   for (const [k, v] of Object.entries(raw)) {
     if (typeof v === "string" && v.trim().length > 0) {
       clean[k] = v.trim();
+    } else if (typeof v === "boolean") {
+      clean[k] = v;
+    } else if (Array.isArray(v)) {
+      const cleanArr = v
+        .filter((item): item is string => typeof item === "string")
+        .map((item) => item.trim())
+        .filter((item) => item.length > 0);
+      if (cleanArr.length > 0) {
+        clean[k] = cleanArr;
+      }
     }
   }
   return clean;
@@ -144,33 +172,41 @@ function sanitizeSeoMeta(raw: {
 async function syncArticleRelations(
   supabase: Awaited<ReturnType<typeof createClient>>,
   articleId: string,
-  axisIds: string[],
   angleIds: string[],
   tagNames: string[],
-  sources: z.infer<typeof sourceInputSchema>[]
+  sources: z.infer<typeof sourceInputSchema>[],
+  authors?: AuthorAssignment[]
 ): Promise<{ ok: boolean; savedSources: ArticleSourceInput[]; error?: string }> {
-  // 1. Axes
-  const uniqueAxes = Array.from(new Set(axisIds));
-  const { error: delAxesErr } = await supabase
-    .from("article_axes")
-    .delete()
-    .eq("article_id", articleId);
-  if (delAxesErr) {
-    return { ok: false, savedSources: [], error: "تعذّر تحديث محاور المادة." };
-  }
-  if (uniqueAxes.length > 0) {
-    const { error: insAxesErr } = await supabase.from("article_axes").insert(
-      uniqueAxes.map((axisId) => ({
+  // 1. Optional Team Contributors (article_authors)
+  if (authors && authors.length > 0) {
+    const seenUsers = new Set<string>();
+    const dedupedAuthors: Array<{
+      article_id: string;
+      user_id: string;
+      author_role: "primary" | "co_author" | "fact_checker";
+      sort_order: number;
+    }> = [];
+    for (const a of authors) {
+      if (seenUsers.has(a.user_id)) continue;
+      seenUsers.add(a.user_id);
+      dedupedAuthors.push({
         article_id: articleId,
-        axis_id: axisId,
-      }))
-    );
-    if (insAxesErr) {
-      return { ok: false, savedSources: [], error: "تعذّر حفظ محاور المادة." };
+        user_id: a.user_id,
+        author_role: a.author_role,
+        sort_order: dedupedAuthors.length,
+      });
+    }
+
+    const { error: delAuthErr } = await supabase
+      .from("article_authors")
+      .delete()
+      .eq("article_id", articleId);
+    if (!delAuthErr && dedupedAuthors.length > 0) {
+      await supabase.from("article_authors").insert(dedupedAuthors);
     }
   }
 
-  // 2. Angles
+  // 2. Optional Angles (topics)
   const uniqueAngles = Array.from(new Set(angleIds));
   const { error: delAnglesErr } = await supabase
     .from("article_angles")
@@ -383,6 +419,7 @@ export async function saveArticleDraftAction(
         .insert({
           type: data.type,
           status: "draft",
+          kicker: data.kicker,
           title: data.title,
           subtitle: data.subtitle,
           excerpt: data.excerpt,
@@ -431,23 +468,28 @@ export async function saveArticleDraftAction(
       };
     }
 
-    await supabase.from("article_authors").upsert(
-      {
-        article_id: inserted.id,
-        user_id: profile.id,
-        author_role: "primary",
-        sort_order: 0,
-      },
-      { onConflict: "article_id,user_id" }
-    );
+    const authorsToSync: AuthorAssignment[] =
+      data.authors && data.authors.length > 0
+        ? data.authors.map((a, idx) => ({
+            user_id: a.user_id,
+            author_role: a.author_role,
+            sort_order: idx,
+          }))
+        : [
+            {
+              user_id: profile.id,
+              author_role: "primary",
+              sort_order: 0,
+            },
+          ];
 
     const relSync = await syncArticleRelations(
       supabase,
       inserted.id,
-      data.axisIds,
       data.angleIds,
       data.tags,
-      data.sources
+      data.sources,
+      authorsToSync
     );
 
     await supabase.from("activity_log").insert({
@@ -533,6 +575,7 @@ export async function saveArticleDraftAction(
     .from("articles")
     .update({
       type: data.type,
+      kicker: data.kicker,
       title: data.title,
       subtitle: data.subtitle,
       excerpt: data.excerpt,
@@ -600,10 +643,10 @@ export async function saveArticleDraftAction(
   const relSync = await syncArticleRelations(
     supabase,
     updated.id,
-    data.axisIds,
     data.angleIds,
     data.tags,
-    data.sources
+    data.sources,
+    data.authors
   );
 
   // Preserve permanent URL continuity & revalidate public caches when editing published articles
@@ -639,4 +682,180 @@ export async function saveArticleDraftAction(
     readingTimeMin: updated.reading_time_min,
     savedSources: relSync.savedSources,
   };
+}
+
+export async function deleteArticleAction(rawArticleId: string): Promise<{
+  ok: boolean;
+  error?: string;
+}> {
+  const profile = await getCurrentEditorialUser();
+  if (!profile) {
+    return { ok: false, error: "انتهت الجلسة. يرجى تسجيل الدخول مجدداً." };
+  }
+
+  const parsedId = z.uuid().safeParse(rawArticleId);
+  if (!parsedId.success) {
+    return { ok: false, error: "معرّف المادة غير صالح." };
+  }
+
+  const supabase = await createClient();
+  const { data: article } = await supabase
+    .from("articles")
+    .select("id, slug, status, created_by, title")
+    .eq("id", parsedId.data)
+    .maybeSingle();
+
+  if (!article) {
+    return { ok: false, error: "لم يُعثر على المادة المطلوبة." };
+  }
+
+  if (!canDeleteArticle(profile, article.created_by, article.status)) {
+    return {
+      ok: false,
+      error:
+        "لا تملك صلاحية حذف هذه المادة (يُسمح للكاتب بحذف أفكاره ومسوداته الخاصة فقط).",
+    };
+  }
+
+  const { error } = await supabase
+    .from("articles")
+    .delete()
+    .eq("id", article.id);
+
+  if (error) {
+    return { ok: false, error: "تعذّر حذف المادة. تأكد من الصلاحيات." };
+  }
+
+  await supabase.from("activity_log").insert({
+    actor_id: profile.id,
+    entity_type: "article",
+    entity_id: article.id,
+    action: "deleted",
+    from_status: article.status,
+    metadata: { title: article.title },
+  });
+
+  revalidateEditorialContent({
+    slug: article.slug,
+    affectsFrontpage: article.status === "published",
+    affectsArticlesList: true,
+  });
+  revalidatePath("/studio");
+  revalidatePath("/studio/articles");
+  return { ok: true };
+}
+
+const bulkActionSchema = z.object({
+  articleIds: z.array(z.uuid()).min(1, "حدد مادة واحدة على الأقل."),
+  operation: z.enum(["archive", "delete"]),
+});
+
+export async function bulkArticlesAction(
+  rawInput: z.input<typeof bulkActionSchema>
+): Promise<{
+  ok: boolean;
+  processedCount?: number;
+  error?: string;
+}> {
+  const profile = await getCurrentEditorialUser();
+  if (!profile) {
+    return { ok: false, error: "انتهت الجلسة. يرجى تسجيل الدخول مجدداً." };
+  }
+
+  const parsed = bulkActionSchema.safeParse(rawInput);
+  if (!parsed.success) {
+    return {
+      ok: false,
+      error: parsed.error.issues[0]?.message ?? "تحقق من المواد المحددة.",
+    };
+  }
+
+  const uniqueIds = Array.from(new Set(parsed.data.articleIds));
+  const supabase = await createClient();
+
+  const { data: targets, error: fetchErr } = await supabase
+    .from("articles")
+    .select("id, slug, status, created_by, title")
+    .in("id", uniqueIds);
+
+  if (fetchErr || !targets || targets.length === 0) {
+    return { ok: false, error: "تعذّر قراءة المواد المحددة." };
+  }
+
+  if (parsed.data.operation === "archive") {
+    if (!canArchiveOrUnpublish(profile)) {
+      return {
+        ok: false,
+        error: "الأرشفة الجماعية متاحة لمدير النظام ورئيس التحرير فقط.",
+      };
+    }
+
+    const { error: updErr } = await supabase
+      .from("articles")
+      .update({ status: "archived", scheduled_at: null })
+      .in(
+        "id",
+        targets.map((t) => t.id)
+      );
+
+    if (updErr) {
+      return { ok: false, error: "تعذّر أرشفة المواد المحددة." };
+    }
+
+    await supabase.from("activity_log").insert(
+      targets.map((t) => ({
+        actor_id: profile.id,
+        entity_type: "article",
+        entity_id: t.id,
+        action: "archived",
+        from_status: t.status,
+        to_status: "archived",
+        metadata: { bulk: true },
+      }))
+    );
+
+    revalidateEditorialContent({ affectsFrontpage: true, affectsArticlesList: true });
+    revalidatePath("/studio");
+    revalidatePath("/studio/articles");
+    return { ok: true, processedCount: targets.length };
+  }
+
+  // Delete operation — verify permission per target strictly
+  const unauthorized = targets.find(
+    (t) => !canDeleteArticle(profile, t.created_by, t.status)
+  );
+  if (unauthorized) {
+    return {
+      ok: false,
+      error: `لا تملك صلاحية حذف «${unauthorized.title}» في حالتها الحالية.`,
+    };
+  }
+
+  const { error: delErr } = await supabase
+    .from("articles")
+    .delete()
+    .in(
+      "id",
+      targets.map((t) => t.id)
+    );
+
+  if (delErr) {
+    return { ok: false, error: "تعذّر حذف المواد المحددة." };
+  }
+
+  await supabase.from("activity_log").insert(
+    targets.map((t) => ({
+      actor_id: profile.id,
+      entity_type: "article",
+      entity_id: t.id,
+      action: "deleted",
+      from_status: t.status,
+      metadata: { bulk: true, title: t.title },
+    }))
+  );
+
+  revalidateEditorialContent({ affectsFrontpage: true, affectsArticlesList: true });
+  revalidatePath("/studio");
+  revalidatePath("/studio/articles");
+  return { ok: true, processedCount: targets.length };
 }

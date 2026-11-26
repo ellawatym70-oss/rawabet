@@ -1,5 +1,7 @@
 import { Suspense } from "react";
 import { ArticleEditorWorkspace } from "@/components/studio/editor/ArticleEditorWorkspace";
+import { SectionPickerStep } from "@/components/studio/editor/SectionPickerStep";
+import type { EditorialArticleType } from "@/components/ui/Badge";
 import { StateNotice } from "@/components/ui/StateNotice";
 import { canCreateArticle } from "@/lib/auth/rbac";
 import { requireEditorialUser } from "@/lib/auth/session";
@@ -7,7 +9,20 @@ import { loadStudioTaxonomy } from "@/lib/editorial/article-queries";
 import type { EditableArticlePayload } from "@/lib/editorial/types";
 import { getPublicSiteUrl } from "@/lib/env";
 
-async function NewArticleLoader() {
+const VALID_TYPES = new Set<EditorialArticleType>([
+  "news",
+  "article",
+  "investigation",
+  "interview",
+  "story",
+  "data_report",
+]);
+
+interface NewArticlePageProps {
+  searchParams: Promise<{ type?: string }>;
+}
+
+async function NewArticleLoader({ searchParams }: NewArticlePageProps) {
   const auth = await requireEditorialUser("/studio/articles/new");
   if (auth.status !== "active") {
     return null;
@@ -25,13 +40,22 @@ async function NewArticleLoader() {
     );
   }
 
+  const rawParams = await searchParams;
+  const rawType = typeof rawParams.type === "string" ? rawParams.type.trim() : "";
+
+  if (!VALID_TYPES.has(rawType as EditorialArticleType)) {
+    return <SectionPickerStep />;
+  }
+
+  const chosenType = rawType as EditorialArticleType;
   const taxonomy = await loadStudioTaxonomy();
   const siteUrl = getPublicSiteUrl();
 
   const blankArticle: EditableArticlePayload = {
     id: "",
-    type: "article",
+    type: chosenType,
     status: "draft",
+    kicker: "",
     title: "",
     subtitle: "",
     excerpt: "",
@@ -49,7 +73,16 @@ async function NewArticleLoader() {
     facts_reviewed: false,
     facts_reviewed_at: null,
     facts_reviewed_by: null,
+    is_demo: false,
     hasAuthor: true,
+    authors: [
+      {
+        user_id: auth.profile.id,
+        full_name: auth.profile.full_name,
+        author_role: "primary",
+        sort_order: 0,
+      },
+    ],
     axisIds: [],
     angleIds: [],
     tags: [],
@@ -66,15 +99,15 @@ async function NewArticleLoader() {
       editable
       isAuthorOrCreator
       profile={auth.profile}
-      axes={taxonomy.axes}
       angles={taxonomy.angles}
+      teamMembers={taxonomy.teamMembers}
       authorName={auth.profile.full_name}
       siteHostLabel={siteUrl ? siteUrl.host : "rawabet"}
     />
   );
 }
 
-export default function NewArticlePage() {
+export default function NewArticlePage({ searchParams }: NewArticlePageProps) {
   return (
     <Suspense
       fallback={
@@ -83,7 +116,7 @@ export default function NewArticlePage() {
         </div>
       }
     >
-      <NewArticleLoader />
+      <NewArticleLoader searchParams={searchParams} />
     </Suspense>
   );
 }

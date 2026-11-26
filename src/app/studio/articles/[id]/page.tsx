@@ -46,6 +46,8 @@ async function EditArticleLoader({ params }: EditArticlePageProps) {
   );
 
   const siteUrl = getPublicSiteUrl();
+  const primaryAuthorName =
+    loaded.article.authors[0]?.full_name || auth.profile.full_name;
 
   return (
     <ArticleEditorWorkspace
@@ -54,9 +56,9 @@ async function EditArticleLoader({ params }: EditArticlePageProps) {
       editable={editable}
       isAuthorOrCreator={isAuthorOrCreator}
       profile={auth.profile}
-      axes={taxonomy.axes}
       angles={taxonomy.angles}
-      authorName={auth.profile.full_name}
+      teamMembers={taxonomy.teamMembers}
+      authorName={primaryAuthorName}
       siteHostLabel={siteUrl ? siteUrl.host : "rawabet"}
     />
   );
