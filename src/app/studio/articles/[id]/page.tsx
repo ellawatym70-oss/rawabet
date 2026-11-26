@@ -35,6 +35,9 @@ async function EditArticleLoader({ params }: EditArticlePageProps) {
     notFound();
   }
 
+  const isAuthorOrCreator =
+    loaded.article.created_by === auth.profile.id || loaded.isCoAuthor;
+
   const editable = canEditArticle(
     auth.profile,
     loaded.article.created_by,
@@ -49,6 +52,8 @@ async function EditArticleLoader({ params }: EditArticlePageProps) {
       mode="edit"
       initialArticle={loaded.article}
       editable={editable}
+      isAuthorOrCreator={isAuthorOrCreator}
+      profile={auth.profile}
       axes={taxonomy.axes}
       angles={taxonomy.angles}
       authorName={auth.profile.full_name}

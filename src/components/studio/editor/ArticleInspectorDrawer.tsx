@@ -15,6 +15,7 @@ import {
 } from "lucide-react";
 import {
   ARTICLE_TYPE_META,
+  type EditorialArticleStatus,
   type EditorialArticleType,
 } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
@@ -23,26 +24,37 @@ import { Input } from "@/components/ui/Input";
 import { Select } from "@/components/ui/Select";
 import { Textarea } from "@/components/ui/Textarea";
 import { generateEditorialSlug } from "@/lib/editorial/helpers";
+import type { PublishChecklistResult } from "@/lib/editorial/publish-gate";
 import {
   getMediaPublicUrl,
   SOURCE_KIND_LABELS,
+  type ArticleRevisionItem,
   type ArticleSeoMeta,
   type ArticleSourceInput,
   type ArticleTypeData,
   type MediaAssetRow,
+  type ReviewNoteItem,
   type SourceKind,
   type TaxonomyAngle,
   type TaxonomyAxis,
 } from "@/lib/editorial/types";
 import { MediaPickerModal } from "../MediaPickerModal";
 import { ReadOnlyArticleRenderer } from "./ReadOnlyArticleRenderer";
+import { ReviewInspectorPanel } from "./ReviewInspectorPanel";
 
-export type InspectorTabKey = "editorial" | "sources" | "seo" | "preview";
+export type InspectorTabKey =
+  | "editorial"
+  | "sources"
+  | "seo"
+  | "preview"
+  | "review";
 
 export interface ArticleInspectorProps {
   activeTab: InspectorTabKey;
   onTabChange: (tab: InspectorTabKey) => void;
   editable: boolean;
+  articleId: string | null;
+  status: EditorialArticleStatus;
   axes: TaxonomyAxis[];
   angles: TaxonomyAngle[];
   type: EditorialArticleType;
@@ -61,6 +73,22 @@ export interface ArticleInspectorProps {
   contentJson: Record<string, unknown>;
   authorName: string;
   siteHostLabel: string;
+  factsReviewed: boolean;
+  factsReviewedAt: string | null;
+  canToggleFactsReviewed: boolean;
+  togglingFacts: boolean;
+  onToggleFactsReviewed: (next: boolean) => void;
+  checklist: PublishChecklistResult;
+  reviewNotes: ReviewNoteItem[];
+  submittingNote: boolean;
+  onAddReviewNote: (body: string) => Promise<boolean>;
+  onUpdateReviewNoteStatus: (
+    noteId: string,
+    nextStatus: "resolved" | "dismissed"
+  ) => Promise<void>;
+  revisions: ArticleRevisionItem[];
+  restoringRevisionId: string | null;
+  onRestoreRevision: (revisionId: string) => Promise<void>;
   onChangeType: (next: EditorialArticleType) => void;
   onChangeSubtitle: (next: string) => void;
   onChangeExcerpt: (next: string) => void;
@@ -77,8 +105,9 @@ export interface ArticleInspectorProps {
 const TAB_ITEMS: Array<{ key: InspectorTabKey; label: string }> = [
   { key: "editorial", label: "البيانات التحريرية" },
   { key: "sources", label: "المصادر" },
-  { key: "seo", label: "الظهور وSEO" },
+  { key: "seo", label: "الظهور والبحث" },
   { key: "preview", label: "معاينة" },
+  { key: "review", label: "المراجعة والنسخ" },
 ];
 
 export function ArticleInspectorDrawer(props: ArticleInspectorProps) {
@@ -86,6 +115,8 @@ export function ArticleInspectorDrawer(props: ArticleInspectorProps) {
     activeTab,
     onTabChange,
     editable,
+    articleId,
+    status,
     axes,
     angles,
     type,
@@ -104,7 +135,22 @@ export function ArticleInspectorDrawer(props: ArticleInspectorProps) {
     contentJson,
     authorName,
     siteHostLabel,
+    factsReviewed,
+    factsReviewedAt,
+    canToggleFactsReviewed,
+    togglingFacts,
+    onToggleFactsReviewed,
+    checklist,
+    reviewNotes,
+    submittingNote,
+    onAddReviewNote,
+    onUpdateReviewNoteStatus,
+    revisions,
+    restoringRevisionId,
+    onRestoreRevision,
   } = props;
+
+  const openNotesCount = reviewNotes.filter((n) => n.status === "open").length;
 
   const [tagDraft, setTagDraft] = useState("");
   const [coverPickerOpen, setCoverPickerOpen] = useState(false);
@@ -209,6 +255,11 @@ export function ArticleInspectorDrawer(props: ArticleInspectorProps) {
               {tab.key === "sources" && sources.length > 0 ? (
                 <span className="ms-1 text-ink-muted [font-variant-numeric:tabular-nums]">
                   ({sources.length})
+                </span>
+              ) : null}
+              {tab.key === "review" && openNotesCount > 0 ? (
+                <span className="ms-1 text-status-warning [font-variant-numeric:tabular-nums]">
+                  ({openNotesCount})
                 </span>
               ) : null}
             </button>
@@ -1016,6 +1067,28 @@ export function ArticleInspectorDrawer(props: ArticleInspectorProps) {
               viewportWidthClass={previewWidthClass}
             />
           </div>
+        ) : null}
+
+        {/* TAB 5: WORKFLOW QUALITY GATE, FACT CHECK, REVIEW NOTES & REVISIONS */}
+        {activeTab === "review" ? (
+          <ReviewInspectorPanel
+            articleId={articleId}
+            status={status}
+            editable={editable}
+            factsReviewed={factsReviewed}
+            factsReviewedAt={factsReviewedAt}
+            canToggleFactsReviewed={canToggleFactsReviewed}
+            togglingFacts={togglingFacts}
+            onToggleFactsReviewed={onToggleFactsReviewed}
+            checklist={checklist}
+            reviewNotes={reviewNotes}
+            submittingNote={submittingNote}
+            onAddReviewNote={onAddReviewNote}
+            onUpdateReviewNoteStatus={onUpdateReviewNoteStatus}
+            revisions={revisions}
+            restoringRevisionId={restoringRevisionId}
+            onRestoreRevision={onRestoreRevision}
+          />
         ) : null}
       </div>
 

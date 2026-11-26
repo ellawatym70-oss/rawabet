@@ -44,11 +44,19 @@ async function NewArticleLoader() {
     version: 1,
     created_by: auth.profile.id,
     updated_at: "",
+    published_at: null,
+    scheduled_at: null,
+    facts_reviewed: false,
+    facts_reviewed_at: null,
+    facts_reviewed_by: null,
+    hasAuthor: true,
     axisIds: [],
     angleIds: [],
     tags: [],
     sources: [],
     coverMedia: null,
+    reviewNotes: [],
+    revisions: [],
   };
 
   return (
@@ -56,6 +64,8 @@ async function NewArticleLoader() {
       mode="create"
       initialArticle={blankArticle}
       editable
+      isAuthorOrCreator
+      profile={auth.profile}
       axes={taxonomy.axes}
       angles={taxonomy.angles}
       authorName={auth.profile.full_name}

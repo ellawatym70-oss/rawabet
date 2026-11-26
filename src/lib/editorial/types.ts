@@ -76,6 +76,31 @@ export interface ArticleSeoMeta {
   meta_description?: string;
 }
 
+export type ReviewNoteStatus = Database["public"]["Enums"]["review_note_status"];
+
+export interface ReviewNoteItem {
+  id: string;
+  author_id: string;
+  author_name: string;
+  block_id: string | null;
+  body: string;
+  status: ReviewNoteStatus;
+  resolved_by: string | null;
+  resolved_at: string | null;
+  created_at: string;
+}
+
+export interface ArticleRevisionItem {
+  id: string;
+  editor_id: string | null;
+  editor_name: string;
+  version: number;
+  snapshot_json: Record<string, unknown>;
+  change_summary: string;
+  is_public_correction: boolean;
+  created_at: string;
+}
+
 export interface EditableArticlePayload {
   id: string;
   type: EditorialArticleType;
@@ -92,11 +117,19 @@ export interface EditableArticlePayload {
   version: number;
   created_by: string;
   updated_at: string;
+  published_at: string | null;
+  scheduled_at: string | null;
+  facts_reviewed: boolean;
+  facts_reviewed_at: string | null;
+  facts_reviewed_by: string | null;
+  hasAuthor: boolean;
   axisIds: string[];
   angleIds: string[];
   tags: string[];
   sources: ArticleSourceInput[];
   coverMedia: MediaAssetRow | null;
+  reviewNotes: ReviewNoteItem[];
+  revisions: ArticleRevisionItem[];
 }
 
 export const SOURCE_KIND_LABELS: Record<SourceKind, string> = {

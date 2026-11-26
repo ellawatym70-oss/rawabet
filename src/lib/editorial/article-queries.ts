@@ -1,10 +1,12 @@
 import type { EditorialProfile } from "@/lib/auth/rbac";
 import type {
+  ArticleRevisionItem,
   ArticleSeoMeta,
   ArticleSourceInput,
   ArticleTypeData,
   EditableArticlePayload,
   MediaAssetRow,
+  ReviewNoteItem,
   TaxonomyAngle,
   TaxonomyAxis,
 } from "@/lib/editorial/types";
@@ -48,7 +50,7 @@ export async function loadEditableArticle(
   const { data: row, error } = await supabase
     .from("articles")
     .select(
-      "id, type, status, title, subtitle, excerpt, slug, content_json, cover_media_id, reading_time_min, type_data, seo_meta, version, created_by, updated_at"
+      "id, type, status, title, subtitle, excerpt, slug, content_json, cover_media_id, reading_time_min, type_data, seo_meta, version, created_by, updated_at, published_at, scheduled_at, facts_reviewed, facts_reviewed_at, facts_reviewed_by"
     )
     .eq("id", articleId)
     .maybeSingle();
@@ -57,42 +59,119 @@ export async function loadEditableArticle(
     return null;
   }
 
-  const [authorsRes, axesRes, anglesRes, tagsRes, sourcesRes, coverRes] =
-    await Promise.all([
-      supabase
-        .from("article_authors")
-        .select("user_id")
-        .eq("article_id", articleId),
-      supabase
-        .from("article_axes")
-        .select("axis_id")
-        .eq("article_id", articleId),
-      supabase
-        .from("article_angles")
-        .select("angle_id")
-        .eq("article_id", articleId),
-      supabase
-        .from("article_tags")
-        .select("tag_id, tags(name)")
-        .eq("article_id", articleId),
-      supabase
-        .from("sources")
-        .select(
-          "id, kind, title, publisher, url, published_date, note, sort_order"
-        )
-        .eq("article_id", articleId)
-        .order("sort_order", { ascending: true })
-        .order("created_at", { ascending: true }),
-      row.cover_media_id
-        ? supabase
-            .from("media")
-            .select(
-              "id, storage_path, mime_type, size_bytes, width, height, alt_text, caption, credit, license, focal_x, focal_y, uploaded_by, created_at, updated_at"
-            )
-            .eq("id", row.cover_media_id)
-            .maybeSingle()
-        : Promise.resolve({ data: null as MediaAssetRow | null, error: null }),
-    ]);
+  const [
+    authorsRes,
+    axesRes,
+    anglesRes,
+    tagsRes,
+    sourcesRes,
+    coverRes,
+    notesRes,
+    revisionsRes,
+  ] = await Promise.all([
+    supabase
+      .from("article_authors")
+      .select("user_id")
+      .eq("article_id", articleId),
+    supabase
+      .from("article_axes")
+      .select("axis_id")
+      .eq("article_id", articleId),
+    supabase
+      .from("article_angles")
+      .select("angle_id")
+      .eq("article_id", articleId),
+    supabase
+      .from("article_tags")
+      .select("tag_id, tags(name)")
+      .eq("article_id", articleId),
+    supabase
+      .from("sources")
+      .select(
+        "id, kind, title, publisher, url, published_date, note, sort_order"
+      )
+      .eq("article_id", articleId)
+      .order("sort_order", { ascending: true })
+      .order("created_at", { ascending: true }),
+    row.cover_media_id
+      ? supabase
+          .from("media")
+          .select(
+            "id, storage_path, mime_type, size_bytes, width, height, alt_text, caption, credit, license, focal_x, focal_y, uploaded_by, created_at, updated_at"
+          )
+          .eq("id", row.cover_media_id)
+          .maybeSingle()
+      : Promise.resolve({ data: null as MediaAssetRow | null, error: null }),
+    supabase
+      .from("review_notes")
+      .select(
+        "id, author_id, block_id, body, status, resolved_by, resolved_at, created_at"
+      )
+      .eq("article_id", articleId)
+      .order("created_at", { ascending: false })
+      .limit(50),
+    supabase
+      .from("article_revisions")
+      .select(
+        "id, editor_id, version, snapshot_json, change_summary, is_public_correction, created_at"
+      )
+      .eq("article_id", articleId)
+      .order("created_at", { ascending: false })
+      .limit(30),
+  ]);
+
+  const rawNotes = notesRes.data ?? [];
+  const rawRevisions = revisionsRes.data ?? [];
+
+  const profileIdsToResolve = Array.from(
+    new Set([
+      ...rawNotes.map((n) => n.author_id),
+      ...rawRevisions
+        .map((r) => r.editor_id)
+        .filter((v): v is string => typeof v === "string"),
+    ])
+  );
+
+  const profileNameMap = new Map<string, string>();
+  if (profileIdsToResolve.length > 0) {
+    const { data: resolvedProfiles } = await supabase
+      .from("profiles")
+      .select("id, full_name")
+      .in("id", profileIdsToResolve);
+    for (const p of resolvedProfiles ?? []) {
+      profileNameMap.set(p.id, p.full_name || "عضو تحرير");
+    }
+  }
+
+  const reviewNotes: ReviewNoteItem[] = rawNotes.map((n) => ({
+    id: n.id,
+    author_id: n.author_id,
+    author_name: profileNameMap.get(n.author_id) ?? "محرر في روابط",
+    block_id: n.block_id,
+    body: n.body,
+    status: n.status,
+    resolved_by: n.resolved_by,
+    resolved_at: n.resolved_at,
+    created_at: n.created_at,
+  }));
+
+  const revisions: ArticleRevisionItem[] = rawRevisions.map((r) => ({
+    id: r.id,
+    editor_id: r.editor_id,
+    editor_name: r.editor_id
+      ? (profileNameMap.get(r.editor_id) ?? "محرر في روابط")
+      : "النظام",
+    version: r.version,
+    snapshot_json:
+      r.snapshot_json &&
+      typeof r.snapshot_json === "object" &&
+      !Array.isArray(r.snapshot_json)
+        ? (r.snapshot_json as Record<string, unknown>)
+        : {},
+    change_summary: r.change_summary,
+    is_public_correction: r.is_public_correction,
+    created_at: r.created_at,
+  }));
 
   const isCoAuthor = (authorsRes.data ?? []).some(
     (author) => author.user_id === profile.id
@@ -158,11 +237,19 @@ export async function loadEditableArticle(
       version: row.version,
       created_by: row.created_by,
       updated_at: row.updated_at,
+      published_at: row.published_at,
+      scheduled_at: row.scheduled_at,
+      facts_reviewed: row.facts_reviewed,
+      facts_reviewed_at: row.facts_reviewed_at,
+      facts_reviewed_by: row.facts_reviewed_by,
+      hasAuthor: (authorsRes.data?.length ?? 0) > 0 || Boolean(row.created_by),
       axisIds: (axesRes.data ?? []).map((a) => a.axis_id),
       angleIds: (anglesRes.data ?? []).map((a) => a.angle_id),
       tags: tagNames,
       sources,
       coverMedia: coverRes.data ?? null,
+      reviewNotes,
+      revisions,
     },
   };
 }

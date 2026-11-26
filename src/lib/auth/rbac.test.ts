@@ -11,6 +11,7 @@ import {
   canManageTaxonomyAndCollections,
   canManageUsers,
   canPublishOrSchedule,
+  canRecordPublicCorrection,
   canReviewFacts,
   canTransitionArticle,
   canUploadMedia,
@@ -132,6 +133,8 @@ describe("RBAC matrix enforcement", () => {
     assert.equal(canTransitionArticle(editor, "published", "draft"), false);
     assert.equal(canTransitionArticle(editor, "ready", "archived"), false);
     assert.equal(canArchiveOrUnpublish(editor), false);
+    assert.equal(canRecordPublicCorrection(editor), false);
+    assert.equal(canRecordPublicCorrection(chief), true);
     assert.equal(canManageFrontpage(editor), false);
     assert.equal(canManageTaxonomyAndCollections(editor), false);
     assert.equal(canViewAnalytics(editor), true);

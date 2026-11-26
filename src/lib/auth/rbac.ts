@@ -163,6 +163,12 @@ export function canArchiveOrUnpublish(
   return profile.role === "admin" || profile.role === "editor_in_chief";
 }
 
+export function canRecordPublicCorrection(
+  profile: EditorialProfile | null | undefined
+): boolean {
+  return canArchiveOrUnpublish(profile);
+}
+
 export function canManageFrontpage(
   profile: EditorialProfile | null | undefined
 ): boolean {

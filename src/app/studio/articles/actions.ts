@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { canCreateArticle, canEditArticle } from "@/lib/auth/rbac";
 import { getCurrentEditorialUser } from "@/lib/auth/session";
+import { revalidateEditorialContent } from "@/lib/cache/tags";
 import {
   calculateReadingTimeMinutes,
   extractPlainTextFromTipTap,
@@ -483,7 +484,7 @@ export async function saveArticleDraftAction(
   const [{ data: existingArticle }, { data: authorLink }] = await Promise.all([
     supabase
       .from("articles")
-      .select("id, status, created_by, version")
+      .select("id, status, slug, created_by, version")
       .eq("id", data.id)
       .maybeSingle(),
     supabase
@@ -604,6 +605,26 @@ export async function saveArticleDraftAction(
     data.tags,
     data.sources
   );
+
+  // Preserve permanent URL continuity & revalidate public caches when editing published articles
+  if (existingArticle.status === "published") {
+    if (existingArticle.slug !== updated.slug) {
+      await supabase.from("article_slug_redirects").upsert(
+        {
+          old_slug: existingArticle.slug,
+          article_id: updated.id,
+        },
+        { onConflict: "old_slug" }
+      );
+    }
+
+    revalidateEditorialContent({
+      slug: updated.slug,
+      oldSlug: existingArticle.slug,
+      affectsFrontpage: true,
+      affectsArticlesList: true,
+    });
+  }
 
   revalidatePath("/studio");
   revalidatePath("/studio/articles");
