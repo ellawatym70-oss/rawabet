@@ -1,4 +1,4 @@
-import { revalidatePath, revalidateTag } from "next/cache";
+import { revalidatePath, updateTag } from "next/cache";
 
 export const CACHE_TAGS = {
   frontpage: "frontpage",
@@ -22,48 +22,62 @@ export interface EditorialRevalidationScope {
 }
 
 /**
- * Invalidates Next.js 16 On-Demand ISR cache tags using the required "max" profile.
- * Strictly server-only (called from Server Actions / Route Handlers).
+ * Immediately expires Next.js 16 `'use cache'` entries via `updateTag`
+ * for read-your-own-writes editorial publishing consistency.
+ * Strictly called from Server Actions.
  */
 export function revalidateEditorialContent(
   scope: EditorialRevalidationScope
 ): void {
   if (scope.affectsFrontpage) {
-    revalidateTag(CACHE_TAGS.frontpage, "max");
+    updateTag(CACHE_TAGS.frontpage);
     revalidatePath("/");
   }
 
   if (scope.affectsArticlesList) {
-    revalidateTag(CACHE_TAGS.articles, "max");
+    updateTag(CACHE_TAGS.articles);
+    revalidatePath("/", "layout");
+    revalidatePath("/sections/[section]", "page");
+    revalidatePath("/collections");
+    revalidatePath("/collections/[slug]", "page");
+    revalidatePath("/topics/[slug]", "page");
+    revalidatePath("/authors");
+    revalidatePath("/authors/[slug]", "page");
+    revalidatePath("/archive");
   }
 
   if (scope.slug) {
-    revalidateTag(CACHE_TAGS.article(scope.slug), "max");
-    revalidateTag(CACHE_TAGS.articles, "max");
+    updateTag(CACHE_TAGS.article(scope.slug));
+    updateTag(CACHE_TAGS.articles);
   }
 
   if (scope.oldSlug && scope.oldSlug !== scope.slug) {
-    revalidateTag(CACHE_TAGS.article(scope.oldSlug), "max");
+    updateTag(CACHE_TAGS.article(scope.oldSlug));
   }
 
   if (scope.axisSlugs && scope.axisSlugs.length > 0) {
     for (const axisSlug of scope.axisSlugs) {
       if (axisSlug.trim()) {
-        revalidateTag(CACHE_TAGS.section(axisSlug.trim()), "max");
+        updateTag(CACHE_TAGS.section(axisSlug.trim()));
       }
     }
   }
 
   if (scope.affectsTaxonomy) {
-    revalidateTag(CACHE_TAGS.taxonomy, "max");
+    updateTag(CACHE_TAGS.taxonomy);
+    revalidatePath("/topics/[slug]", "page");
+    revalidatePath("/sections/[section]", "page");
   }
 
   if (scope.affectsCollections) {
-    revalidateTag(CACHE_TAGS.collections, "max");
+    updateTag(CACHE_TAGS.collections);
+    revalidatePath("/", "layout");
+    revalidatePath("/collections");
+    revalidatePath("/collections/[slug]", "page");
   }
 
   if (scope.affectsSettings) {
-    revalidateTag(CACHE_TAGS.settings, "max");
+    updateTag(CACHE_TAGS.settings);
     revalidatePath("/", "layout");
   }
 }

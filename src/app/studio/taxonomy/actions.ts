@@ -171,7 +171,11 @@ export async function updateFrontpageSlotsAction(
     },
   });
 
-  revalidateEditorialContent({ affectsFrontpage: true });
+  revalidateEditorialContent({
+    affectsFrontpage: true,
+    affectsArticlesList: true,
+    affectsCollections: true,
+  });
   revalidatePath("/studio/taxonomy");
   return { ok: true };
 }
