@@ -92,6 +92,7 @@
   --grid-gutter-mobile: 16px;
   --grid-gutter-desktop: 24px;
   --nav-height: 64px;
+  --nav-divider-width: 2px;
   --touch-target-min: 44px;
   --control-height-public: 44px;
   --control-height-studio: 36px;

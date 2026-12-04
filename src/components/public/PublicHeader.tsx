@@ -6,7 +6,7 @@ import { PublicHeaderClient } from "./PublicHeaderClient";
 
 function PublicHeaderFallback() {
   return (
-    <header className="sticky top-0 z-30 border-b-2 border-[var(--border-strong)] bg-surface-canvas">
+    <header className="sticky top-0 z-30 border-b-[length:var(--nav-divider-width)] border-border-strong bg-surface-canvas">
       <div
         className="mx-auto flex w-full items-center px-4"
         style={{

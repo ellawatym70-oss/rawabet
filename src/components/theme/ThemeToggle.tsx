@@ -2,6 +2,7 @@
 
 import { useSyncExternalStore } from "react";
 import { Moon, Sun } from "lucide-react";
+import { cn } from "@/lib/cn";
 
 type ThemeMode = "light" | "dark";
 
@@ -50,7 +51,7 @@ function getServerTheme(): ThemeMode {
  * Calm Light ("الوضع الفاتح") / Dark ("الوضع الداكن") toggle synced with
  * document[data-theme] and localStorage.
  */
-export function ThemeToggle() {
+export function ThemeToggle({ placement = "toolbar" }: { placement?: "toolbar" | "drawer" }) {
   const theme = useSyncExternalStore(subscribeTheme, readTheme, getServerTheme);
   const isDark = theme === "dark";
 
@@ -72,7 +73,12 @@ export function ThemeToggle() {
       onClick={handleToggle}
       aria-pressed={isDark}
       aria-label={isDark ? "التبديل إلى الوضع الفاتح" : "التبديل إلى الوضع الداكن"}
-      className="inline-flex min-h-[44px] items-center gap-2 rounded-[var(--radius-control)] border border-border-control bg-transparent px-3 text-ink-primary transition-colors duration-[var(--motion-fast)] ease-[var(--motion-ease)] hover:bg-surface-subtle"
+      className={cn(
+        "inline-flex min-h-[var(--control-height-public)] items-center gap-2 rounded-[var(--radius-control)] border border-border-control px-3 text-ink-primary transition-colors duration-[var(--motion-fast)] ease-[var(--motion-ease)]",
+        placement === "drawer"
+          ? "w-full flex-row-reverse justify-between bg-surface-subtle hover:bg-surface-elevated"
+          : "bg-transparent hover:bg-surface-subtle",
+      )}
       style={{ fontSize: "var(--text-meta)", fontWeight: 500 }}
     >
       {isDark ? (

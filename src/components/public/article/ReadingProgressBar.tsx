@@ -40,11 +40,13 @@ export function ReadingProgressBar() {
     };
   }, []);
 
+  if (progress === 0) return null;
+
   return (
     <div
       aria-hidden="true"
       data-testid="reading-progress-bar"
-      className="pointer-events-none fixed inset-x-0 top-0 z-50 h-[2px] bg-border-hairline/40"
+      className="rawabet-reading-progress pointer-events-none fixed inset-x-0 z-40 h-[var(--nav-divider-width)]"
     >
       <div
         className="h-full w-full bg-accent-primary"

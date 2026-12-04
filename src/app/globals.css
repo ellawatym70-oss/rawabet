@@ -204,6 +204,14 @@
 }
 
 /* Calm Reader Font Scale & Focus (Zen) Mode */
+.rawabet-reading-progress {
+  inset-block-start: var(--nav-height);
+}
+
+html[data-zen-mode="true"] .rawabet-reading-progress {
+  inset-block-start: 0;
+}
+
 html[data-reader-scale="normal"] .rawabet-read-prose {
   --reader-article-size: var(--text-article);
 }

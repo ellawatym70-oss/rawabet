@@ -54,6 +54,16 @@ export function PublicHeaderClient({
     };
   }, [moreOpen]);
 
+  useEffect(() => {
+    if (!mobileOpen) return;
+    const desktop = window.matchMedia("(min-width: 64rem)");
+    const closeOnDesktop = () => {
+      if (desktop.matches) setMobileOpen(false);
+    };
+    desktop.addEventListener("change", closeOnDesktop);
+    return () => desktop.removeEventListener("change", closeOnDesktop);
+  }, [mobileOpen]);
+
   const isNavItemActive = (href: string) => {
     if (href === "/") return pathname === "/";
     return pathname === href || pathname.startsWith(`${href}/`);
@@ -64,7 +74,8 @@ export function PublicHeaderClient({
   );
 
   return (
-    <header className="sticky top-0 z-30 border-b-2 border-[var(--border-strong)] bg-surface-canvas">
+    <Dialog.Root open={mobileOpen} onOpenChange={setMobileOpen}>
+    <header className="sticky top-0 z-30 border-b-[length:var(--nav-divider-width)] border-border-strong bg-surface-canvas">
       <div
         className="mx-auto flex w-full items-center justify-between gap-2 px-3 sm:px-4"
         style={{
@@ -73,15 +84,16 @@ export function PublicHeaderClient({
         }}
       >
         {/* Start: Mobile Menu Toggle + Orthogonally Locked BrandMark */}
-        <div className="flex items-center gap-1 sm:gap-2">
-          <button
-            type="button"
-            onClick={() => setMobileOpen(true)}
-            aria-label="فتح قائمة الأقسام"
-            className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-[var(--radius-control)] border border-transparent text-ink-primary transition-colors duration-[var(--motion-fast)] hover:bg-surface-subtle lg:hidden"
-          >
-            <Menu size={20} strokeWidth={1.5} aria-hidden="true" />
-          </button>
+        <div className="flex min-w-0 items-center gap-1 sm:gap-2">
+          <Dialog.Trigger asChild>
+            <button
+              type="button"
+              aria-label="فتح قائمة الأقسام"
+              className="inline-flex min-h-[var(--touch-target-min)] min-w-[var(--touch-target-min)] shrink-0 items-center justify-center rounded-[var(--radius-control)] text-ink-primary transition-colors duration-[var(--motion-fast)] hover:bg-surface-subtle lg:hidden"
+            >
+              <Menu size={20} strokeWidth={1.5} aria-hidden="true" />
+            </button>
+          </Dialog.Trigger>
 
           <Link
             href="/"
@@ -194,14 +206,13 @@ export function PublicHeaderClient({
             active={pathname === "/saved"}
           />
 
-          <div className="[&_button]:whitespace-nowrap [&_button]:px-2.5 sm:[&_button]:px-3 [&_span]:text-[length:var(--text-caption)] sm:[&_span]:text-[length:var(--text-meta)]">
+          <div className="hidden lg:block">
             <ThemeToggle />
           </div>
         </div>
       </div>
 
       {/* RTL Focus-Trapped Mobile Drawer */}
-      <Dialog.Root open={mobileOpen} onOpenChange={setMobileOpen}>
         <Dialog.Portal>
           <Dialog.Overlay
             className="fixed inset-0 z-50 lg:hidden"
@@ -230,7 +241,7 @@ export function PublicHeaderClient({
 
             <nav
               aria-label="قائمة الأقسام للهاتف"
-              className="flex-1 space-y-1 overflow-y-auto p-4"
+              className="min-h-0 flex-1 space-y-1 overflow-y-auto p-4"
             >
               {[...primaryItems, ...overflowItems].map((item) => {
                 const active = isNavItemActive(item.href);
@@ -282,9 +293,12 @@ export function PublicHeaderClient({
                 </Link>
               </div>
             </nav>
+            <div className="shrink-0 border-t border-border-hairline p-[var(--space-4)]">
+              <ThemeToggle placement="drawer" />
+            </div>
           </Dialog.Content>
         </Dialog.Portal>
-      </Dialog.Root>
     </header>
+    </Dialog.Root>
   );
 }
