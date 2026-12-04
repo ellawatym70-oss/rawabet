@@ -1,5 +1,8 @@
 import { z } from "zod";
 
+// Zod's dynamic code probe triggers CSP reports when these helpers run in the browser.
+if (typeof window !== "undefined") z.config({ jitless: true });
+
 const optionalUrlSchema = z
   .string()
   .trim()

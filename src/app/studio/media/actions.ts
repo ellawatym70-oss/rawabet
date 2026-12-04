@@ -13,9 +13,9 @@ const updateMediaSchema = z.object({
     .trim()
     .min(1, "الوصف البديل (Alt Text) إلزامي قبل حفظ التعديلات.")
     .max(500, "الوصف البديل طويل جداً."),
-  caption: z.string().trim().max(1000, "التعليق طويل جداً.").default(""),
-  credit: z.string().trim().max(300, "اسم المصدر طويل جداً.").default(""),
-  license: z.string().trim().max(300, "الترخيص طويل جداً.").default(""),
+  caption: z.string().trim().min(1, "أضف تعليقاً أسفل الصورة.").max(1000, "التعليق طويل جداً."),
+  credit: z.string().trim().min(1, "أضف اسم المصوّر أو مصدر الصورة.").max(300, "اسم المصدر طويل جداً."),
+  license: z.string().trim().min(1, "حدّد ترخيص استخدام الصورة.").max(300, "الترخيص طويل جداً."),
   focal_x: z.number().min(0).max(1),
   focal_y: z.number().min(0).max(1),
 });

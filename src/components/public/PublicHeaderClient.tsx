@@ -64,11 +64,11 @@ export function PublicHeaderClient({
   );
 
   return (
-    <header className="sticky top-0 z-30 border-b border-border-hairline bg-surface-canvas">
+    <header className="sticky top-0 z-30 border-b-2 border-[var(--border-strong)] bg-surface-canvas">
       <div
-        className="mx-auto flex w-full items-center justify-between gap-2 px-3 sm:px-4 md:px-6"
+        className="mx-auto flex w-full items-center justify-between gap-2 px-3 sm:px-4"
         style={{
-          maxWidth: "var(--container-max)",
+          maxWidth: "var(--container-wide)",
           minHeight: "var(--nav-height)",
         }}
       >

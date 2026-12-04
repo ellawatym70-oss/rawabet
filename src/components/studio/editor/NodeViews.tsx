@@ -22,15 +22,12 @@ import { Button } from "@/components/ui/Button";
 import { SectionDivider } from "@/components/ui/SectionDivider";
 import { YouTubeFacade } from "@/components/ui/YouTubeFacade";
 import {
-  EditorialChartView,
-  type ChartDataRow,
-} from "./EditorialChartView";
-import {
   CALLOUT_VARIANT_META,
-  EditEditorialImageModal,
   type CalloutVariant,
   type TimelineEntryDraft,
-} from "./NewsroomBlockModals";
+} from "@/lib/editorial/types";
+import { EditorialChartView, type ChartDataRow } from "./EditorialChartView";
+import { EditEditorialImageModal } from "./NewsroomBlockModals";
 
 export function EditorialImageNodeView({
   node,
@@ -117,7 +114,7 @@ export function EditorialImageNodeView({
       </figure>
 
       <EditEditorialImageModal
-        key={editOpen ? `${alt}:${caption}:${credit}:${layout}` : "closed"}
+        key={`img-edit-${editOpen ? `${alt}:${caption}:${credit}:${layout}` : "closed"}`}
         open={editOpen}
         onOpenChange={setEditOpen}
         initialAlt={alt}

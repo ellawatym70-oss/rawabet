@@ -1,8 +1,9 @@
 "use client";
 
+import { useRefreshBrowserData } from "@/components/ui/BrowserData";
+
 import { useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { Database, Save, Sparkles, Trash2 } from "lucide-react";
 import {
   purgeDemoEditorialContentAction,
@@ -44,7 +45,7 @@ export function SettingsClient({
   demoCollectionsCount,
   demoMediaCount,
 }: SettingsClientProps) {
-  const router = useRouter();
+  const refresh = useRefreshBrowserData();
   const { pushToast } = useToast();
 
   const [siteNameAr, setSiteNameAr] = useState(initialSiteNameAr);
@@ -85,7 +86,7 @@ export function SettingsClient({
         return;
       }
       pushToast({ message: "تم حفظ إعدادات المنصة العامة.", tone: "calm" });
-      router.refresh();
+      refresh();
     } finally {
       setSaving(false);
     }
@@ -95,6 +96,7 @@ export function SettingsClient({
     setSeedingDemo(true);
     try {
       const res = await seedDemoEditorialContentAction();
+      refresh();
       if (!res.ok) {
         pushToast({
           message: res.error ?? "تعذّر إضافة المحتوى التجريبي.",
@@ -103,10 +105,9 @@ export function SettingsClient({
         return;
       }
       pushToast({
-        message: `تمت إضافة ${res.seededArticles ?? 0} مواد تجريبية و${res.seededCollections ?? 0} ملف خاص للمعاينة.`,
+        message: "محتوى المعاينة جاهز للعرض.",
         tone: "calm",
       });
-      router.refresh();
     } finally {
       setSeedingDemo(false);
     }
@@ -116,6 +117,7 @@ export function SettingsClient({
     setPurgingDemo(true);
     try {
       const res = await purgeDemoEditorialContentAction();
+      refresh();
       if (!res.ok) {
         pushToast({
           message: res.error ?? "تعذّر حذف البيانات التجريبية.",
@@ -128,7 +130,6 @@ export function SettingsClient({
         message: `تم مسح جميع السجلات التجريبية (${res.purgedArticles ?? 0} مادة و${res.purgedCollections ?? 0} ملف).`,
         tone: "calm",
       });
-      router.refresh();
     } finally {
       setPurgingDemo(false);
     }
@@ -319,7 +320,7 @@ export function SettingsClient({
               type="button"
               variant="secondary"
               size="studio"
-              disabled={totalDemoCount === 0 || seedingDemo}
+              disabled={seedingDemo}
               loading={purgingDemo}
               onClick={() => setPurgeConfirmOpen(true)}
               icon={<Trash2 size={15} strokeWidth={1.75} aria-hidden="true" />}
@@ -367,7 +368,11 @@ export function SettingsClient({
           </div>
         }
       >
-        <p className="text-[length:var(--text-meta)] text-ink-secondary">
+        {totalDemoCount === 0 ? (
+          <p className="text-[length:var(--text-meta)] text-ink-secondary">
+            لا توجد سجلات معاينة. سيبحث النظام عن أغلفة معاينة متبقية في التخزين.
+          </p>
+        ) : <p className="text-[length:var(--text-meta)] text-ink-secondary">
           السجلات التي ستُحذف نهائياً:{" "}
           <strong className="text-ink-primary [font-variant-numeric:tabular-nums]">
             {formatWesternCount(demoArticlesCount)}
@@ -381,7 +386,7 @@ export function SettingsClient({
             {formatWesternCount(demoMediaCount)}
           </strong>{" "}
           وسائط تجريبية.
-        </p>
+        </p>}
       </Modal>
     </div>
   );

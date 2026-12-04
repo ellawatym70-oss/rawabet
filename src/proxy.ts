@@ -68,6 +68,56 @@ export async function proxy(request: NextRequest) {
     data: { user },
   } = await supabase.auth.getUser();
 
+  const articleMatch = /^\/articles\/([^/]+)$/.exec(pathname);
+  if (articleMatch?.[1]) {
+    let decodedSlug = articleMatch[1];
+    try {
+      decodedSlug = decodeURIComponent(articleMatch[1]);
+    } catch {
+      decodedSlug = articleMatch[1];
+    }
+
+    const [{ data: redirectRow, error: redirectError }, { data: published, error: lookupError }] =
+      await Promise.all([
+        supabase
+          .from("article_slug_redirects")
+          .select("old_slug, articles!inner(slug, status)")
+          .eq("old_slug", decodedSlug)
+          .eq("articles.status", "published")
+          .maybeSingle(),
+        supabase
+          .from("articles")
+          .select("id")
+          .eq("slug", decodedSlug)
+          .eq("status", "published")
+          .maybeSingle(),
+      ]);
+
+    const targetArticle = redirectRow?.articles as unknown as {
+      slug?: string;
+    } | null;
+    if (!published && !lookupError && !redirectError &&
+        targetArticle?.slug && targetArticle.slug !== decodedSlug) {
+      const targetUrl = new URL(
+        `/articles/${encodeURIComponent(targetArticle.slug)}`,
+        request.url
+      );
+      const redirectResponse = NextResponse.redirect(targetUrl, 308);
+      response.cookies.getAll().forEach((cookie) => redirectResponse.cookies.set(cookie));
+      return redirectResponse;
+    }
+    if (!published && !lookupError && !redirectError) {
+      // Resolve missing documents before a streamed loading shell commits HTTP 200.
+      const missing = NextResponse.rewrite(new URL("/404", request.url), { status: 404 });
+      response.cookies.getAll().forEach((cookie) => missing.cookies.set(cookie));
+      return missing;
+    }
+    if (published && request.headers.get("sec-fetch-dest") === "document") {
+      const dataPath = `/api/public/articles/${encodeURIComponent(decodedSlug)}`;
+      response.headers.append("Link", `<${dataPath}>; rel=preload; as=fetch; crossorigin=anonymous`);
+    }
+  }
+
   if (studioRequested && !user) {
     const loginUrl = new URL("/login", request.url);
     loginUrl.searchParams.set("next", `${pathname}${search}`);

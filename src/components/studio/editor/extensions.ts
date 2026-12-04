@@ -338,6 +338,60 @@ export const EditorialDividerExtension = Node.create({
   },
 });
 
+/**
+ * Inline domain-term annotation node storing `{ term, explanation }` cleanly
+ * inside TipTap JSON without disrupting RTL paragraph composition.
+ */
+export const GlossaryTermExtension = Node.create({
+  name: "glossaryTerm",
+  group: "inline",
+  inline: true,
+  atom: true,
+
+  addAttributes() {
+    return {
+      term: { default: "" },
+      explanation: { default: "" },
+    };
+  },
+
+  parseHTML() {
+    return [
+      {
+        tag: "span[data-rawabet-glossary]",
+        getAttrs: (el) => {
+          if (typeof el === "string") return false;
+          return {
+            term: el.getAttribute("data-term") ?? el.textContent ?? "",
+            explanation: el.getAttribute("data-explanation") ?? "",
+          };
+        },
+      },
+    ];
+  },
+
+  renderHTML({ node, HTMLAttributes }) {
+    const term = String(node.attrs.term ?? "");
+    const explanation = String(node.attrs.explanation ?? "");
+    return [
+      "span",
+      mergeAttributes(HTMLAttributes, {
+        "data-rawabet-glossary": "true",
+        "data-term": term,
+        "data-explanation": explanation,
+        title: explanation || term,
+        class:
+          "underline decoration-dotted decoration-accent-primary underline-offset-4 text-ink-primary bg-surface-subtle px-1 rounded-[var(--radius-badge)]",
+      }),
+      term,
+    ];
+  },
+
+  renderText({ node }) {
+    return String(node.attrs.term ?? "");
+  },
+});
+
 export function buildEditorialExtensions() {
   return [
     StarterKit.configure({
@@ -378,5 +432,6 @@ export function buildEditorialExtensions() {
     PullStatBlockExtension,
     QABlockExtension,
     EditorialDividerExtension,
+    GlossaryTermExtension,
   ];
 }

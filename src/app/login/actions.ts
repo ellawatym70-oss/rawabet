@@ -1,9 +1,11 @@
 "use server";
 
 import { redirect } from "next/navigation";
+import { headers } from "next/headers";
 import { z } from "zod";
 import { safeRedirectPath } from "@/lib/auth/rbac";
 import { isSupabaseConfigured } from "@/lib/env";
+import { checkRequestBudget } from "@/lib/security/request-budget";
 import { createClient } from "@/lib/supabase/server";
 
 export interface LoginActionState {
@@ -39,6 +41,14 @@ export async function loginAction(
     return {
       error: "إعدادات الاتصال بقاعدة البيانات غير مكتملة في هذه البيئة.",
     };
+  }
+
+  const budget = await checkRequestBudget("login", await headers());
+  if (budget.status === "limited") {
+    return { error: "وصلت للحد المؤقت لمحاولات الدخول. حاول مجددًا بعد قليل." };
+  }
+  if (budget.status === "unavailable") {
+    return { error: "تسجيل الدخول غير متاح مؤقتًا. حاول مجددًا بعد قليل." };
   }
 
   const supabase = await createClient();

@@ -973,6 +973,10 @@ export type Database = {
       }
     }
     Functions: {
+      consume_request_budget: {
+        Args: { request_scope: string; client_digest: string }
+        Returns: number
+      }
       can_current_user_review_facts: { Args: never; Returns: boolean }
       current_user_role: {
         Args: never

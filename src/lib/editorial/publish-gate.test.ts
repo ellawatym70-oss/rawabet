@@ -81,6 +81,37 @@ describe("Type-Aware Pre-Publish Quality Gate (evaluatePublishChecklist)", () =>
     assert.equal(withAlt.canPublish, true);
   });
 
+  it("requires alt text for every inline image, including legacy and nested images", () => {
+    for (const type of ["image", "editorialImage"]) {
+      for (const attrs of [undefined, { alt: "   " }]) {
+        const result = evaluatePublishChecklist({
+          ...baseValidArticle,
+          contentJson: {
+            type: "doc",
+            content: [
+              { type: "editorialImage", attrs: { alt: "كتب على طاولة" } },
+              { type: "blockquote", content: [{ type, attrs }] },
+            ],
+          },
+        });
+        assert.equal(result.canPublish, false, type);
+        assert.equal(result.items.find((item) => item.key === "inline_image_alt_text")?.passed, false);
+      }
+    }
+
+    const complete = evaluatePublishChecklist({
+      ...baseValidArticle,
+      contentJson: {
+        type: "doc",
+        content: [
+          { type: "image", attrs: { alt: "كتب على طاولة" } },
+          { type: "editorialImage", attrs: { alt: "رفوف مكتبة" } },
+        ],
+      },
+    });
+    assert.equal(complete.canPublish, true);
+  });
+
   it("enforces investigation requirements: verified source AND question or methodology", () => {
     const missingBoth = evaluatePublishChecklist({
       ...baseValidArticle,

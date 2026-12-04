@@ -7,6 +7,7 @@ import {
   BarChart2,
   Bold,
   BookMarked,
+  BookOpen,
   BookOpenCheck,
   ChevronDown,
   Clock,
@@ -41,6 +42,7 @@ import {
   CalloutBoxInsertModal,
   ChapterBreakInsertModal,
   DataChartInsertModal,
+  GlossaryTermInsertModal,
   RelatedArticleInsertModal,
   TimelineInsertModal,
 } from "./NewsroomBlockModals";
@@ -123,6 +125,10 @@ export function TipTapCanvas({
   const [timelineModalOpen, setTimelineModalOpen] = useState(false);
   const [chartModalOpen, setChartModalOpen] = useState(false);
   const [relatedModalOpen, setRelatedModalOpen] = useState(false);
+  const [glossaryModalState, setGlossaryModalState] = useState<{
+    open: boolean;
+    initialTerm: string;
+  }>({ open: false, initialTerm: "" });
   const [showAllBlocksRow, setShowAllBlocksRow] = useState(false);
 
   const [linkModalState, setLinkModalState] = useState<{
@@ -398,6 +404,23 @@ export function TipTapCanvas({
       Icon: ListOrdered,
       run: () => editor?.chain().focus().toggleOrderedList().run(),
     },
+    {
+      id: "glossaryTerm",
+      label: "شرح مصطلح (Glossary)",
+      keywords: "مصطلح تعريف قاموس glossary",
+      Icon: BookOpen,
+      run: () => {
+        const selected =
+          editor && !editor.state.selection.empty
+            ? editor.state.doc.textBetween(
+                editor.state.selection.from,
+                editor.state.selection.to,
+                " "
+              )
+            : "";
+        setGlossaryModalState({ open: true, initialTerm: selected.trim() });
+      },
+    },
   ];
 
   const allCommands = [...orderedBlockCommands, ...formattingCommands];
@@ -504,6 +527,24 @@ export function TipTapCanvas({
                 setLinkModalState({ open: true, initialUrl: currentHref });
               }}
               icon={<Link2 size={15} strokeWidth={1.75} aria-hidden="true" />}
+            />
+
+            <Button
+              type="button"
+              variant={editor.isActive("glossaryTerm") ? "primary" : "ghost"}
+              size="compact"
+              aria-label="إدراج شرح مصطلح"
+              onClick={() => {
+                const selected = !editor.state.selection.empty
+                  ? editor.state.doc.textBetween(
+                      editor.state.selection.from,
+                      editor.state.selection.to,
+                      " "
+                    )
+                  : "";
+                setGlossaryModalState({ open: true, initialTerm: selected.trim() });
+              }}
+              icon={<BookOpen size={15} strokeWidth={1.75} aria-hidden="true" />}
             />
 
             <span
@@ -817,7 +858,7 @@ export function TipTapCanvas({
       />
 
       <LinkInsertModal
-        key={linkModalState.open ? linkModalState.initialUrl : "closed"}
+        key={`link-modal-${linkModalState.open ? linkModalState.initialUrl : "closed"}`}
         open={linkModalState.open}
         onOpenChange={(open) =>
           setLinkModalState((prev) => ({ ...prev, open }))
@@ -833,6 +874,25 @@ export function TipTapCanvas({
         }}
         onRemove={() => {
           editor.chain().focus().extendMarkRange("link").unsetLink().run();
+        }}
+      />
+
+      <GlossaryTermInsertModal
+        key={`glossary-modal-${glossaryModalState.open ? glossaryModalState.initialTerm : "closed"}`}
+        open={glossaryModalState.open}
+        onOpenChange={(open) =>
+          setGlossaryModalState((prev) => ({ ...prev, open }))
+        }
+        initialTerm={glossaryModalState.initialTerm}
+        onInsert={(attrs) => {
+          editor
+            .chain()
+            .focus()
+            .insertContent([
+              { type: "glossaryTerm", attrs },
+              { type: "text", text: " " },
+            ])
+            .run();
         }}
       />
     </div>

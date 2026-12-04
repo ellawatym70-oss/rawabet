@@ -38,21 +38,26 @@ export function revalidateEditorialContent(
     updateTag(CACHE_TAGS.articles);
     revalidatePath("/", "layout");
     revalidatePath("/sections/[section]", "page");
+    revalidatePath("/articles/[slug]", "page");
     revalidatePath("/collections");
     revalidatePath("/collections/[slug]", "page");
     revalidatePath("/topics/[slug]", "page");
     revalidatePath("/authors");
     revalidatePath("/authors/[slug]", "page");
     revalidatePath("/archive");
+    revalidatePath("/sitemap.xml");
+    revalidatePath("/rss.xml");
   }
 
   if (scope.slug) {
     updateTag(CACHE_TAGS.article(scope.slug));
     updateTag(CACHE_TAGS.articles);
+    revalidatePath(`/articles/${encodeURIComponent(scope.slug)}`);
   }
 
   if (scope.oldSlug && scope.oldSlug !== scope.slug) {
     updateTag(CACHE_TAGS.article(scope.oldSlug));
+    revalidatePath(`/articles/${encodeURIComponent(scope.oldSlug)}`);
   }
 
   if (scope.axisSlugs && scope.axisSlugs.length > 0) {

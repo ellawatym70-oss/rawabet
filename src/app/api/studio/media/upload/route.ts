@@ -8,7 +8,7 @@ import {
   MAX_MEDIA_SIZE_BYTES,
   validateMediaUpload,
 } from "@/lib/editorial/helpers";
-import { getMediaPublicUrl } from "@/lib/editorial/types";
+import { getMediaPublicUrl } from "@/lib/editorial/media-url";
 import { createClient } from "@/lib/supabase/server";
 
 const dimensionSchema = z.preprocess(
@@ -85,6 +85,9 @@ export async function POST(request: Request) {
     mimeType: fileEntry.type,
     sizeBytes: fileEntry.size,
     altText,
+    caption,
+    credit,
+    license,
   });
 
   if (!metaCheck.valid) {

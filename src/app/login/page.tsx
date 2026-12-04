@@ -3,8 +3,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { BrandMark } from "@/components/brand/BrandMark";
 import { ThemeToggle } from "@/components/theme/ThemeToggle";
-import { safeRedirectPath } from "@/lib/auth/rbac";
-import { LoginForm } from "./LoginForm";
+import { LoginFormContainer } from "./LoginFormContainer";
 
 export const metadata: Metadata = {
   title: "دخول فريق التحرير",
@@ -15,23 +14,7 @@ export const metadata: Metadata = {
   },
 };
 
-async function LoginFormContainer({
-  searchParamsPromise,
-}: {
-  searchParamsPromise: Promise<{ next?: string }>;
-}) {
-  const params = await searchParamsPromise;
-  const candidate = safeRedirectPath(params.next, "/studio");
-  const nextPath = candidate === "/login" ? "/studio" : candidate;
-
-  return <LoginForm nextPath={nextPath} />;
-}
-
-export default function LoginPage({
-  searchParams,
-}: {
-  searchParams: Promise<{ next?: string }>;
-}) {
+export default function LoginPage() {
   return (
     <>
       <header className="border-b border-border-hairline bg-surface-canvas">
@@ -78,7 +61,7 @@ export default function LoginPage({
               </div>
             }
           >
-            <LoginFormContainer searchParamsPromise={searchParams} />
+            <LoginFormContainer />
           </Suspense>
         </section>
       </main>

@@ -47,7 +47,7 @@ function getServerTheme(): ThemeMode {
 }
 
 /**
- * Calm Light ("الورق الدافئ") / Dark ("حبر المساء") toggle synced with
+ * Calm Light ("الوضع الفاتح") / Dark ("الوضع الداكن") toggle synced with
  * document[data-theme] and localStorage.
  */
 export function ThemeToggle() {
@@ -80,7 +80,7 @@ export function ThemeToggle() {
       ) : (
         <Moon size={18} strokeWidth={1.5} aria-hidden="true" />
       )}
-      <span>{isDark ? "الورق الدافئ" : "حبر المساء"}</span>
+      <span>{isDark ? "الوضع الفاتح" : "الوضع الداكن"}</span>
     </button>
   );
 }

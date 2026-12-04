@@ -18,8 +18,8 @@ import { Badge, type EditorialArticleType } from "@/components/ui/Badge";
 import { SectionDivider } from "@/components/ui/SectionDivider";
 import { YouTubeFacade } from "@/components/ui/YouTubeFacade";
 import type { TipTapNodeLike } from "@/lib/editorial/helpers";
+import { getMediaPublicUrl } from "@/lib/editorial/media-url";
 import {
-  getMediaPublicUrl,
   SOURCE_KIND_LABELS,
   type ArticleSourceInput,
   type ArticleTypeData,
@@ -92,6 +92,19 @@ function renderInlineNodes(
     const key = `${keyPrefix}-in-${idx}`;
     if (child.type === "hardBreak") {
       return <br key={key} />;
+    }
+    if (child.type === "glossaryTerm" && child.attrs) {
+      const term = String(child.attrs.term ?? "");
+      const explanation = String(child.attrs.explanation ?? "");
+      return (
+        <span
+          key={key}
+          title={explanation || term}
+          className="underline decoration-dotted decoration-accent-primary underline-offset-4"
+        >
+          {term}
+        </span>
+      );
     }
     if (child.type === "text" && typeof child.text === "string") {
       const marks = (

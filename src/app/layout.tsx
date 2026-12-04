@@ -27,6 +27,11 @@ export const metadata: Metadata = {
   },
   description:
     "منصة صحفية عربية هادئة وموثقة حول إدمان الشاشات واقتصاد الانتباه وآثارهما على الروابط الإنسانية.",
+  alternates: {
+    types: {
+      "application/rss+xml": "/rss.xml",
+    },
+  },
 };
 
 export default function RootLayout({

@@ -1,7 +1,8 @@
 "use client";
 
+import { useRefreshBrowserData } from "@/components/ui/BrowserData";
+
 import { useState } from "react";
-import { useRouter } from "next/navigation";
 import {
   ArrowDown,
   ArrowUp,
@@ -147,7 +148,7 @@ export function TaxonomyManagerClient({
   angles,
   tags,
 }: TaxonomyManagerClientProps) {
-  const router = useRouter();
+  const refresh = useRefreshBrowserData();
   const { pushToast } = useToast();
 
   const [activeTab, setActiveTab] = useState<TaxonomyTabKey>("curator");
@@ -198,7 +199,7 @@ export function TaxonomyManagerClient({
         return;
       }
       pushToast({ message: "تم تحديث خانات الصفحة الأولى.", tone: "calm" });
-      router.refresh();
+      refresh();
     } finally {
       setSavingSlots(false);
     }
@@ -274,7 +275,7 @@ export function TaxonomyManagerClient({
       }
       setCollectionModalOpen(false);
       pushToast({ message: "تم حفظ الملف الصحفي بنجاح.", tone: "calm" });
-      router.refresh();
+      refresh();
     } finally {
       setSavingCollection(false);
     }
@@ -290,7 +291,7 @@ export function TaxonomyManagerClient({
       return;
     }
     pushToast({ message: "تم حذف الملف.", tone: "calm" });
-    router.refresh();
+    refresh();
   }
 
   // --- Tab 3: Angles & Tags ---
@@ -314,7 +315,7 @@ export function TaxonomyManagerClient({
       }
       setNewAngleName("");
       pushToast({ message: "أُضيفت الزاوية الجديدة.", tone: "calm" });
-      router.refresh();
+      refresh();
     } finally {
       setSavingTaxonomy(false);
     }
@@ -332,7 +333,7 @@ export function TaxonomyManagerClient({
       }
       setNewTagName("");
       pushToast({ message: "أُضيف الوسم الجديد.", tone: "calm" });
-      router.refresh();
+      refresh();
     } finally {
       setSavingTaxonomy(false);
     }
@@ -636,7 +637,7 @@ export function TaxonomyManagerClient({
                         return;
                       }
                       pushToast({ message: "تم حذف الزاوية.", tone: "calm" });
-                      router.refresh();
+                      refresh();
                     }}
                     className="text-ink-muted hover:text-status-danger"
                   >
@@ -711,7 +712,7 @@ export function TaxonomyManagerClient({
                           return;
                         }
                         pushToast({ message: "تم حذف الوسم.", tone: "calm" });
-                        router.refresh();
+                        refresh();
                       }}
                       className="text-ink-muted hover:text-status-danger"
                     >

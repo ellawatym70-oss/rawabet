@@ -2,7 +2,7 @@ import type { Database, Json } from "@/types/database";
 import {
   calculateReadingTimeMinutes,
   extractPlainTextFromTipTap,
-} from "@/lib/editorial/helpers";
+} from "./helpers.ts";
 import type { ArticleSourceInput, ArticleTypeData } from "@/lib/editorial/types";
 
 type ArticleType = Database["public"]["Enums"]["article_type"];
@@ -14,6 +14,11 @@ export interface DemoArticleBlueprint {
   title: string;
   subtitle: string;
   excerpt: string;
+  demoCoverFile: string;
+  demoCoverAlt: string;
+  demoCoverCaption: string;
+  demoCoverCredit: string;
+  demoCoverSourceUrl: string;
   type_data: ArticleTypeData;
   content_json: Record<string, unknown>;
   sources: Omit<ArticleSourceInput, "id">[];
@@ -35,411 +40,269 @@ function headingNode(level: 2 | 3, text: string): Record<string, unknown> {
   };
 }
 
+const esafetyFaq = "https://www.esafety.gov.au/about-us/industry-regulation/social-media-age-restrictions/faqs";
+const pewMentalHealth = "https://www.pewresearch.org/internet/2025/04/22/teens-social-media-and-mental-health/";
+const pewPlatforms = "https://www.pewresearch.org/internet/2026/04/15/teens-experiences-on-tiktok-instagram-and-snapchat/";
+const unescoSchoolPhones = "https://www.unesco.org/gem-report/en/articles/how-many-countries-have-phone-bans-school";
+const whoHbscReport = "https://www.who.int/europe/publications/i/item/9789289061322";
+
+function document(...content: Record<string, unknown>[]) {
+  return { type: "doc", content };
+}
+
 export const DEMO_ARTICLE_BLUEPRINTS: DemoArticleBlueprint[] = [
   {
-    slug: "demo-news-attention-rules-guide",
+    slug: "demo-sourced-australia-age-restrictions",
     type: "news",
-    kicker: "متابعة تنظيمية",
-    title: "أوروبا تختبر قيوداً افتراضية على التمرير اللانهائي للمراهقين",
-    subtitle:
-      "مقترحات تشريعية تلزم المنصات الرقمية بتعطيل التشغيل التلقائي وإشعارات منتصف الليل للحسابات الناشئة.",
-    excerpt:
-      "تبحث لجان برلمانية أوروبية ضوابط تلزم المنصات الكبرى بتعطيل التمرير اللانهائي وإشعارات ما بعد العاشرة ليلاً تلقائياً للقاصرين.",
-    preferredAngleSlug: "persuasive-design",
-    type_data: {
-      highlights: [
-        "إيقاف التمرير اللانهائي والتشغيل التلقائي ضمن الإعدادات الافتراضية.",
-        "حظر التنبيهات الترويجية بين العاشرة مساءً والسادسة صباحاً للحسابات الصغرى.",
-        "اعتماد بدائل تحقق عمري تحفظ الخصوصية دون تخزين هويات شخصية.",
-      ],
-      source_name: "وثائق المشاورات البرلمانية للخدمات الرقمية (معاينة تجريبية)",
-      location: "بروكسل",
-      update_note: "نسخة معاينة تحريرية محدثة — صياغة تجريبية للتجارب الشكلية.",
-    },
-    content_json: {
-      type: "doc",
-      content: [
-        paragraphNode(
-          "ناقشت لجان متخصصة في السياسات الرقمية مسودة توصيات جديدة تضع حداً لتصميم واجهات الجذب المستمر الموجهة للفئات العمرية الصغيرة، مع تركيز خاص على خاصيتي التمرير اللانهائي والتشغيل المتتابع للمقاطع القصيرة."
-        ),
-        paragraphNode(
-          "وبحسب ما أوردته الورقة المرجعية للاستشارة التنظيمية، فإن الإجراء يستهدف تحويل ميزات «الإيقاف الهادئ» من خيارات مدفونة في القوائم الفرعية إلى وضع افتراضي يبدأ به المستخدم منذ اللحظة الأولى."
-        ),
-        headingNode(2, "ما الذي يتغير في تجربة المستخدم؟"),
-        paragraphNode(
-          "في حال إقرار الصيغة النهائية، ستُطالب المنصات بمنح المستخدم فاصل توقف واضحاً بعد عدد محدد من البطاقات أو الدقائق، وإلغاء التنبيهات الليلية غير العاجلة بشكل افتراضي ما لم يطلبها المستخدم البالغ صراحة."
-        ),
-      ],
-    },
+    kicker: "سياسات المنصات",
+    title: "أستراليا تُلزم منصات تواصل بتقييد حسابات من هم دون السادسة عشرة",
+    subtitle: "بدأ سريان الالتزام على المنصات المشمولة في 10 ديسمبر 2025.",
+    excerpt: "ينقل القانون مسؤولية منع فتح الحسابات أو الاحتفاظ بها إلى المنصات المشمولة. وتوضح الجهة المنظمة ما يترتب على ذلك للأسر.",
+    demoCoverFile: "cover-news.png",
+    demoCoverAlt: "يدان تمسكان بهاتف أمام شاشة حاسوب",
+    demoCoverCaption: "صورة توضيحية لاستخدام هاتف ذكي",
+    demoCoverCredit: "Darlene Alderson / Pexels",
+    demoCoverSourceUrl: "https://www.pexels.com/photo/close-up-shot-of-a-person-using-a-smartphone-7971548/",
+    type_data: { source_name: "مفوضية السلامة الإلكترونية الأسترالية", location: "أستراليا" },
+    content_json: document(
+      paragraphNode("منذ 10 ديسمبر 2025، أصبح على المنصات المشمولة بقواعد الحد الأدنى لسن استخدام وسائل التواصل في أستراليا اتخاذ خطوات معقولة لمنع من هم دون السادسة عشرة من فتح حسابات أو الاحتفاظ بها."),
+      headingNode(2, "من يتحمل مسؤولية التنفيذ؟"),
+      paragraphNode("تقع المسؤولية على المنصات. وتوضح مفوضية السلامة الإلكترونية أن الأسر ومن هم دون السن المحددة لا يتعرضون لغرامات بموجب هذه القواعد. ويتعلق الالتزام بالحسابات على الخدمات المشمولة، لذلك تحيل الجهة المنظمة الأسر إلى معلوماتها عن نطاق التطبيق."),
+      headingNode(2, "ماذا يحدث للحساب الموجود؟"),
+      paragraphNode("قد تعطل المنصة الحساب أو تزيله إذا تبين لها أن صاحبه دون السن المطلوبة. وتقول المفوضية إن على المنصات إيضاح ما سيحدث وإتاحة فرصة لتنزيل البيانات، مع توفير مسار للمراجعة عند التقييد بالخطأ.")
+    ),
     sources: [
       {
         kind: "document",
-        title: "ملخص استشارة تصميم الواجهات المسؤولة وحماية القاصرين",
-        publisher: "أرشيف السياسات الرقمية (مرجع معاينة)",
-        url: null,
-        published_date: "2026-10-01",
-        note: "بيانات مرجعية نموذجية لاستعراض قالب الخبر.",
-        sort_order: 0,
-      },
-    ],
-  },
-  {
-    slug: "demo-investigation-night-notifications",
-    type: "investigation",
-    kicker: "تحقيق ميداني",
-    title: "خلف الشاشة المضيئة: كيف تُبرمَج إشعارات ما بعد منتصف الليل",
-    subtitle:
-      "رصد تطبيقي لأنماط التنبيهات الدفعية عبر عشرة تطبيقات شائعة وكلفة تعطيلها داخل قوائم الإعدادات.",
-    excerpt:
-      "تتبعنا على مدى أربعة أسابيع توقيت الإشعارات الدفعية الليلية وعدد النقرات المطلوبة لإيقافها دون تعطيل التنبيهات الأساسية.",
-    preferredAngleSlug: "sleep",
-    type_data: {
-      highlights: [
-        "60% من التطبيقات المختبرة تُفعّل تنبيهات التشويق التلقائية فور التثبيت.",
-        "إيقاف الإشعارات الترويجية دون المساس بالرسائل الهامة يتطلب ما بين 4 و7 خطوات.",
-        "الدفعة الثانية من التنبيهات تصل غالباً بعد 22 دقيقة من إغلاق التطبيق.",
-      ],
-      question:
-        "كيف توقّت التطبيقات الشائعة إشعاراتها المسائية، وما العوائق التصميمية أمام إيقافها بسهولة؟",
-      methodology:
-        "تجربة مراقبة ميدانية استمرت 28 يوماً على هاتف اختباري بحسابات نظيفة دون تفاعل مسبق، مع تسجيل الطوابع الزمنية وتصوير شاشات مسار الإعدادات.",
-      started_at: "2026-09-12",
-      right_of_reply_status:
-        "قيد التوثيق: أُرسلت ملخصات النتائج للجهات الممثلة ضمن حق الرد.",
-    },
-    content_json: {
-      type: "doc",
-      content: [
-        paragraphNode(
-          "عند الساعة الحادية عشرة والنصف ليلاً، وبعد نصف ساعة من ترك الهاتف جانباً، أضاءت الشاشة بتنبيه لا يحمل رسالة من شخص قريب ولا موعداً طارئاً، بل عبارة تحفيزية عامة تدعو للعودة السريعة خشية «فوات النقاش»."
-        ),
-        {
-          type: "chapterBreak",
-          attrs: {
-            label: "الفصل الأول",
-            title: "هندسة العودة المتأخرة",
-          },
-        },
-        paragraphNode(
-          "خلال أربعة أسابيع من القياس اليومي الموثق، برز نمط متكرر في توقيت الإشعارات: فبينما تقل الرسائل الحقيقية ليلاً، ترتفع نسبة الإشعارات الخوارزمية التي تعوّض صمت المستخدم بدفع لطيف متكرر."
-        ),
-        {
-          type: "pullStatBlock",
-          attrs: {
-            value: "60%",
-            label: "نسبة التطبيقات التي فعّلت الإشعارات التحفيزية افتراضياً عند التثبيت في العينة التجريبية",
-            sourceName: "سجل الرصد الاختباري — روابط (معاينة)",
-            sourceUrl: "",
-          },
-        },
-        {
-          type: "calloutBox",
-          attrs: {
-            variant: "methodology",
-            title: "كيف حققنا في هذه العينة؟",
-            body: "ثبّتنا عشرة تطبيقات اجتماعية وترفيهية على جهاز معزول دون إدخال اهتمامات مسبقة، ودوّنا كل إشعار وارد بين التاسعة مساءً والسادسة صباحاً مع احتساب عدد خطوات التعطيل داخل كل تطبيق.",
-            sourceLabel: "بروتوكول التوثيق الميداني",
-            sourceUrl: "",
-          },
-        },
-        {
-          type: "timelineBlock",
-          attrs: {
-            title: "مسار التنبيه النموذجي بعد إغلاق التطبيق",
-            items: [
-              {
-                date: "الدقيقة 0",
-                heading: "إغلاق الجلسة المسائية",
-                detail: "يتوقف المستخدم عن التمرير ويقفل الشاشة في نهاية اليوم.",
-              },
-              {
-                date: "الدقيقة 22",
-                heading: "تنبيه استدعاء أول",
-                detail: "رسالة تلخّص نشاطاً عاماً أو مقترحاً لا يخص المستخدم مباشرة.",
-              },
-              {
-                date: "بعد ساعتين",
-                heading: "تذكير «ربما فاتك»",
-                detail: "دفع ليلي يستخدم صياغة فضولية لإعادة فتح الدورة.",
-              },
-            ],
-          },
-        },
-        paragraphNode(
-          "الفجوة الكبرى لم تكن في إرسال الإشعار وحده، بل في تداخل التصنيفات داخل الإعدادات بحيث يخشى المستخدم كتم التنبيهات فيخسر الرسائل المهمة."
-        ),
-      ],
-    },
-    sources: [
-      {
-        kind: "data",
-        title: "سجل رصد الإشعارات الليلية عبر عشرة تطبيقات (مجموعة معاينة)",
-        publisher: "وحدة التحقيقات الرقمية — روابط",
-        url: null,
-        published_date: "2026-10-08",
-        note: "قاعدة بيانات مرجعية للعرض التحريري.",
+        title: "بدء تطبيق الحد الأدنى لسن استخدام منصات التواصل في أستراليا",
+        publisher: "eSafety Commissioner",
+        url: "https://www.esafety.gov.au/newsroom/media-releases/australia-makes-history-with-the-social-media-minimum-age",
+        published_date: "2025-12-10",
+        note: "إعلان الجهة التنظيمية بدء التطبيق.",
         sort_order: 0,
       },
       {
-        kind: "study",
-        title: "Sleep Disturbance and Evening Smartphone Notifications",
-        publisher: "Journal of Behavioral Sleep Medicine",
-        url: null,
-        published_date: "2025-05-14",
-        note: "دراسة خلفية حول علاقة التنبيهات بتقطع النوم العميق.",
+        kind: "document",
+        title: "القيود العمرية على وسائل التواصل ودليل الأسرة",
+        publisher: "eSafety Commissioner",
+        url: "https://www.esafety.gov.au/parents/social-media-age-restrictions",
+        published_date: null,
+        note: "شرح نطاق الالتزام وما يمكن أن يتغير على الحسابات القائمة.",
         sort_order: 1,
       },
     ],
   },
   {
-    slug: "demo-article-slow-reading-return",
-    type: "article",
-    kicker: "مقال تحليلي",
-    title: "عودة القراءة البطيئة: لماذا يحتاج الفهم إلى مساحة بلا تنبيهات",
-    subtitle:
-      "قراءة هادئة في أزمة الانتباه المعاصرة، ولماذا تصبح الواجهة الصحفية الخالية من التشتيت فعل مقاومة معرفياً.",
-    excerpt:
-      "الانتباه ليس مورداً لا ينضب؛ حين تتحول كل صفحة إلى سباق لافتات وأزرار، يفقد القارئ قدرته على التأمل العميق والمقارنة المتأنية.",
-    preferredAngleSlug: "attention",
+    slug: "demo-sourced-unesco-school-phone-bans",
+    type: "investigation",
+    kicker: "التعليم الرقمي",
+    title: "حين تحظر المدرسة الهاتف: ماذا تحصي أرقام اليونسكو؟",
+    subtitle: "مراجعة وثائقية ترصد انتشار القيود وتفصل بين اعتماد السياسة وقياس أثرها.",
+    excerpt: "أحصى رصد اليونسكو قيوداً وطنية في 114 نظاماً تعليمياً. فحصنا ما يصفه هذا الرقم وما يحتاج إلى أدلة إضافية.",
+    demoCoverFile: "cover-investigation.png",
+    demoCoverAlt: "مقاعد خالية بجوار نوافذ فصل دراسي",
+    demoCoverCaption: "فصل دراسي في إسطنبول، صورة توضيحية",
+    demoCoverCredit: "Yeşim Çolak / Pexels",
+    demoCoverSourceUrl: "https://www.pexels.com/photo/empty-classroom-with-large-windows-and-desks-35656174/",
     type_data: {
-      highlights: [
-        "الانقطاع المتكرر أثناء القراءة يضاعف زمن استعادة التركيز المعرفي.",
-        "العمود التحريري الواحد يحمي سياق الحجة ويخفض إرهاق اتخاذ القرار.",
-      ],
-      article_subtype: "analysis",
-      show_opinion_disclaimer: true,
+      question: "ماذا يقيس عدّ الأنظمة التعليمية التي تقيد الهواتف في المدارس؟",
+      methodology: "مراجعة وثائقية لتحديثين منشورين من فريق التقرير العالمي لرصد التعليم، مع تثبيت تاريخ كل رقم والتمييز بين وجود سياسة وأثرها في التعلم.",
     },
-    content_json: {
-      type: "doc",
-      content: [
-        paragraphNode(
-          "لا يبدأ الإرهاق الرقمي عندما نفتح المقال الطويل، بل حين نحاول قراءته في بيئة صُمّمت لتقنعنا طوال الوقت بأن ثمة شيئاً أكثر إلحاحاً ينتظرنا في الهامش أو في البطاقة المجاورة."
-        ),
-        {
-          type: "blockquote",
-          content: [
-            paragraphNode(
-              "النص الهادئ لا يطلب من القارئ وقتاً أطول فحسب، بل يعده بألا يسرق انتباهه بين فقرة وأخرى."
-            ),
-          ],
-        },
-        paragraphNode(
-          "في تقاليد الصحافة الرصينة، كان اتساع الهامش الأبيض حول الكلمات جزءاً من التفكير لا فراغاً ميتاً. استعادة هذه المسافة اليوم لا تعني الحنين للورق، بل تطبيق هندسة تحريرية تحترم إيقاع العين العربية وسكون القراءة."
-        ),
-        { type: "editorialDivider" },
-        headingNode(2, "من النقرة السريعة إلى الفهم التراكمي"),
-        paragraphNode(
-          "حين نقيس نجاح المادة بمدى وضوحها وترابط مصادرها لا بعدد التنبيهات التي تصنعها، تتغير طبيعة الكتابة نفسها: تهدأ النبرة، وتتراجع المبالغات، وتبقى الأسئلة الجوهرية في الصدارة."
-        ),
-      ],
-    },
-    sources: [
-      {
-        kind: "study",
-        title: "Skimming vs. Deep Reading in Digital Environments",
-        publisher: "Reading Research Quarterly",
-        url: null,
-        published_date: "2024-11-01",
-        note: "مرجع حول أثر البيئات مزدحمة الروابط على الاستيعاب القرائي.",
-        sort_order: 0,
-      },
-    ],
-  },
-  {
-    slug: "demo-interview-neuroscience-sleep",
-    type: "interview",
-    kicker: "حوار خاص",
-    title: "حديث الصمت الرقمي: كيف نستعيد حدود اليوم دون قطيعة تقنية",
-    subtitle:
-      "حوار مع الباحثة د. سلمى المنصور حول السلوك الليلي أمام الشاشات وبناء روتين رقمي لا يقوم على الشعور بالذنب.",
-    excerpt:
-      "ترى الباحثة في علوم النوم د. سلمى المنصور أن الحل المستدام لا يكمن في حملات المقاطعة الحادة، بل في قواعد مكانية وزمنية واضحة داخل البيت.",
-    preferredAngleSlug: "sleep",
-    type_data: {
-      highlights: [
-        "الساعة الأخيرة قبل النوم تحدد عمق الراحة الذهنية أكثر من عدد ساعات الاستخدام نهاراً.",
-        "نقل الشاحن خارج غرفة النوم خطوة عملية تفوق تطبيقات الحظر قسوة وفعالية.",
-      ],
-      guest_name: "د. سلمى المنصور",
-      guest_role: "باحثة في علوم النوم والإدراك السلوكي",
-      guest_bio:
-        "متخصصة في أبحاث جودة النوم وتأثير الإضاءة والأجهزة الذكية في الإيقاع الحيوي اليومي للمراهقين والبالغين.",
-      interview_date: "2026-10-12",
-      lead_quote:
-        "لسنا بحاجة إلى هجر التقنية، بل إلى استعادة حقنا في إغلاق الباب رقمياً عند نهاية اليوم.",
-    },
-    content_json: {
-      type: "doc",
-      content: [
-        paragraphNode(
-          "في هذا الحوار، تضع د. سلمى المنصور النقاط على الحروف حول الفرق بين الاستخدام الوظيفي الواعي وبين الدوران اللاإرادي في الشاشات قبل النوم، مقدمةً بدائل هادئة وقابلة للتطبيق اليومي."
-        ),
-        {
-          type: "qaBlock",
-          attrs: {
-            speaker: "د. سلمى المنصور",
-            question:
-              "لماذا نجد صعوبة بالغة في إغلاق الهاتف ليلاً رغم شعورنا الفعلي بالنعاس والإرهاق؟",
-            answer:
-              "لأن الجسد يطلب الراحة، بينما يستجيب الدماغ لمحفزات بصرية متجددة تؤخر إفراز إشارات التهدئة. المشكلة غالباً في لحظة الحسم عند منتصف الليل حين تنخفض طاقة ضبط النفس بعد يوم طويل من العمل.",
-          },
-        },
-        {
-          type: "qaBlock",
-          attrs: {
-            speaker: "د. سلمى المنصور",
-            question:
-              "هل تنجح تجربة «الصيام الرقمي» التام ليومين ثم العودة المعتادة، أم ثمة أسلوب أكثر هدوءاً؟",
-            answer:
-              "القطيعة المؤقتة تشبه الحمية القاسية؛ تعطي راحة سريعة ثم يعود النمط القديم. الأنجح هو بناء حدود ثابتة مثل ساعة صباحية بلا أخبار، وشحن الهاتف خارج غرفة النوم دائماً.",
-          },
-        },
-        paragraphNode(
-          "وتختتم د. المنصور حديثها بالتأكيد على أن استعادة التوازن الرقمي تبدأ بتغيير البيئة المحيطة لا بمخاصمة النفس كل مساء."
-        ),
-      ],
-    },
-    sources: [
-      {
-        kind: "interview",
-        title: "مقابلة تحريرية مسجّلة مع د. سلمى المنصور (عينة معاينة)",
-        publisher: "روابط — قسم الحوارات",
-        url: null,
-        published_date: "2026-10-12",
-        note: "نموذج معاينة لتجربة عرض قالب الحوار.",
-        sort_order: 0,
-      },
-    ],
-  },
-  {
-    slug: "demo-story-seven-days-grayscale",
-    type: "story",
-    kicker: "تجربة معايشة",
-    title: "سبعة أيام بشاشة رمادية: يوميات الخروج الهادئ من إلحاح الألوان",
-    subtitle:
-      "قراءة شخصية لتجربة تحويل شاشة الهاتف إلى التدرج الرمادي أسبوعاً كاملاً ومراقبة تحول الرغبة في التفحص.",
-    excerpt:
-      "ماذا يحدث حين تختفي شارة الإشعارات الحمراء وتصبح الصور الصاخبة مجرد ظلال هادئة؟ تدوين يومي لأسبوع من التجربة.",
-    preferredAngleSlug: "design",
-    type_data: {
-      highlights: [
-        "انخفض تفحص الشاشة بلا هدف ملحوظ منذ المساء الثالث.",
-        "استعادت الدفاتر الورقية وظيفتها في تدوين الخواطر الصباحية.",
-      ],
-      story_format: "diary",
-      narrator: "طارق العبدالله",
-      duration: "7 أيام",
-      privacy_names_changed: true,
-    },
-    content_json: {
-      type: "doc",
-      content: [
-        paragraphNode(
-          "في الصباح الأول، بدت الشاشة كأنها جريدة قديمة بهت حبرها. كانت أصابعي لا تزال تعرف موضع الأيقونات غيباً، لكن البصر لم يجد في الزوايا اللونية ما يستدرجه للبقاء أطول من اللازم."
-        ),
-        {
-          type: "chapterBreak",
-          attrs: {
-            label: "اليوم الثالث",
-            title: "حين يفقد التمرير جاذبيته الصاخبة",
-          },
-        },
-        paragraphNode(
-          "بحلول المساء الثالث، أدركت كم من وقتي كان يضيع لا لقراءة خبر أو حديث مهم، بل لمجرد المرور بين مساحات لونية مشبعة تصنع إثارة بصرية زائفة. وضعت الهاتف على الطاولة وأكملت قراءة فصل كامل من كتاب ورقي."
-        ),
-        {
-          type: "calloutBox",
-          attrs: {
-            variant: "context",
-            title: "ملاحظة حول الشاشة الرمادية",
-            body: "ميزة التدرج الرمادي متوفرة افتراضياً في إعدادات تسهيلات الاستخدام على معظم الهواتف الحديثة، ولا تحتاج إلى تثبيت تطبيقات إضافية.",
-            sourceLabel: "إضاءة سياقية",
-            sourceUrl: "",
-          },
-        },
-        paragraphNode(
-          "في ختام الأسبوع، لم أعد إلى الألوان الكاملة إلا في ساعات العمل التصويري فقط، محتفظاً بالرمادي كستار يحمي مساءاتي."
-        ),
-      ],
-    },
-    sources: [
-      {
-        kind: "study",
-        title: "Grayscale Interface Interventions and Smartphone Usage",
-        publisher: "Computers in Human Behavior",
-        url: null,
-        published_date: "2024-08-20",
-        note: "دراسة حول أثر تقليل التشبع اللوني في خفض زمن الاستخدام.",
-        sort_order: 0,
-      },
-    ],
-  },
-  {
-    slug: "demo-data-youth-screen-hours",
-    type: "data_report",
-    kicker: "تقرير بيانات",
-    title: "أرقام الشاشات اليومية: فجوة الساعات بين التقدير الذاتي والقياس",
-    subtitle:
-      "قراءة رقمية تقارن ما يقدّره المستخدمون من ساعات الشاشة بما تسجله مؤشرات الأنظمة فعلياً خلال أسبوع.",
-    excerpt:
-      "تكشف البيانات المقارنة في نموذج المعاينة وجود فارق يصل إلى 34% بين تصورنا الشخصي لوقت الشاشة وبين السجل الفعلي على الجهاز.",
-    preferredAngleSlug: "attention",
-    type_data: {
-      highlights: [
-        "الفارق الأوسع بين التقدير والواقع يظهر في الجلسات القصيرة المتكررة.",
-        "الالتقاطات السريعة التي تقل عن دقيقتين تشكل نحو ثلث المجموع اليومي.",
-      ],
-      data_source: "ملف القياس المقارن للاستخدام الرقمي (بيانات معاينة)",
-      collected_at: "2026-09",
-      sample_size: "عينة معاينة تجريبية (480 مشاركاً)",
-      dataset_url: "",
-      methodology_note:
-        "جُمعت بيانات المعاينة لمقارنة استبانة التقدير اليومي مع قراءات زمن الشاشة الموثّقة سبعة أيام متصلة.",
-    },
-    content_json: {
-      type: "doc",
-      content: [
-        paragraphNode(
-          "غالباً ما نختزل وقت الشاشة في الجلسات الطويلة التي نجلس فيها أمام فيديو أو مقال، بينما تغيب عن وعينا عشرات الفتحات الخاطفة التي تتخلل يومنا وتلتهم ساعات متصلة دون أن نشعر."
-        ),
-        {
-          type: "dataChartBlock",
-          attrs: {
-            title: "مقارنة متوسط التقدير الذاتي بالقياس الفعلي (ساعات/يوم — معاينة)",
-            chartType: "bar",
-            unit: "ساعة",
-            sourceName: "مختبر بيانات روابط (عينة معاينة)",
-            sourceUrl: "",
-            rows: [
-              { label: "تقدير (18–24)", value: 3.4 },
-              { label: "قياس فعلي (18–24)", value: 4.8 },
-              { label: "تقدير (25–34)", value: 2.9 },
-              { label: "قياس فعلي (25–34)", value: 4.1 },
-            ],
-          },
-        },
-        {
-          type: "pullStatBlock",
-          attrs: {
-            value: "34%",
-            label: "متوسط الفجوة المسجلة بين تقدير المستخدم وزمن الشاشة الفعلي في عينة المعاينة",
-            sourceName: "ملف القياس المقارن — روابط",
-            sourceUrl: "",
-          },
-        },
-        paragraphNode(
-          "تُظهر هذه الفجوة أن التغيير الحقيقي يبدأ بقياس صادق وهادئ دون لوم: فمجرد معرفة مواضع التسرب السريع يساعد القارئ على تقليصها عملياً."
-        ),
-      ],
-    },
+    content_json: document(
+      paragraphNode("في تحديث سبتمبر 2026، أحصى فريق التقرير العالمي لرصد التعليم 114 نظاماً تعليمياً لديها حظر وطني للهواتف المحمولة في المدارس، أي 58% بحسب الرصد. وكان تحديث سابق من الفريق قد أحصى 79 نظاماً بنهاية 2024."),
+      { type: "chapterBreak", attrs: { title: "ما الذي يدخل في العد؟", subtitle: "من الوثيقة إلى الفصل الدراسي" } },
+      paragraphNode("يرصد الفريق القوانين والسياسات. قد تتفق مدرستان على منع الهاتف أثناء الدرس، بينما تختلفان في ما تسمحان به خارج الفصل أو في الاستثناءات. لهذا تفيد قراءة النص المحلي في فهم ما سيتغير فعلياً على الطالب."),
+      headingNode(2, "كيف نقيس الأثر؟"),
+      paragraphNode("عدّ السياسات يرسم خريطة لانتشارها. وقياس أثرها يحتاج إلى متابعة التنفيذ والنتائج داخل المدارس، مثل الانتباه في الفصل وإتاحة التقنية عند الحاجة التعليمية. ويشدد فريق التقرير على استمرار تعليم الطلبة كيفية التعامل مع البيئات الرقمية.")
+    ),
     sources: [
       {
         kind: "data",
-        title: "الجدول المقارن لزمن الشاشة والتقدير الذاتي (مجموعة معاينة)",
-        publisher: "مختبر بيانات روابط",
-        url: null,
-        published_date: "2026-09-25",
-        note: "بيانات معاينة مخصصة لاختبار الرسوم البيانية والجداول.",
+        title: "كم نظاماً تعليمياً يحظر الهواتف في المدارس؟",
+        publisher: "UNESCO Global Education Monitoring Report",
+        url: unescoSchoolPhones,
+        published_date: "2026-09-18",
+        note: "تاريخ آخر تحديث للصفحة. المصدر المباشر لرقمي 114 و58%.",
+        sort_order: 0,
+      },
+      {
+        kind: "document",
+        title: "رصد سياسات الهواتف الذكية في المدارس حتى نهاية 2024",
+        publisher: "UNESCO",
+        url: "https://www.unesco.org/en/articles/smartphones-school-only-when-they-clearly-support-learning",
+        published_date: "2025-01-24",
+        note: "تاريخ آخر تحديث للصفحة. يوثق رقم 79 نظاماً تعليمياً.",
+        sort_order: 1,
+      },
+    ],
+  },
+  {
+    slug: "demo-sourced-pew-teen-social-media-views",
+    type: "article",
+    kicker: "قراءة في استطلاع",
+    title: "كيف يرى المراهقون أثر المنصات على أنفسهم وأقرانهم؟",
+    subtitle: "في استطلاع أمريكي، يتبدل الجواب عندما ينتقل السؤال من الجيل إلى التجربة الشخصية.",
+    excerpt: "رأى 48% من المشاركين أثراً سلبياً غالباً على أقرانهم، وقال 14% الشيء نفسه عن أثر المنصات عليهم شخصياً.",
+    demoCoverFile: "cover-article.png",
+    demoCoverAlt: "يدان تتصفحان صوراً على هاتف قرب كوب قهوة",
+    demoCoverCaption: "صورة توضيحية لتصفح الصور على هاتف",
+    demoCoverCredit: "Edmond Dantès / Pexels",
+    demoCoverSourceUrl: "https://www.pexels.com/photo/a-person-holding-a-smartphone-8067709/",
+    type_data: { article_subtype: "analysis" },
+    content_json: document(
+      paragraphNode("سأل مركز بيو للأبحاث مراهقين أمريكيين بين الثالثة عشرة والسابعة عشرة عن أثر وسائل التواصل. وصف 48% أثرها على من هم في مثل سنهم بأنه سلبي في الغالب، فيما اختار 14% الوصف نفسه لأثرها عليهم شخصياً."),
+      headingNode(2, "السؤال يحدد معنى الإجابة"),
+      paragraphNode("الإجابة عن جيل كامل تعبر عن انطباع عام، والإجابة عن النفس تعبر عن تجربة يصفها صاحبها. وفي الاستطلاع نفسه قال 30% إن المنصات تساعد صداقاتهم، فيما قال 7% إنها تضرها."),
+      paragraphNode("تتعايش هذه الأحكام لأن السؤال قد يتعلق بالصداقة أو النوم أو المزاج. وتصف الأرقام ما أفاد به المشاركون. ولتقدير أثر سببي نحتاج إلى تصميم بحثي يختبر عوامل أخرى قد تؤثر في النتيجة.")
+    ),
+    sources: [
+      {
+        kind: "study",
+        title: "وسائل التواصل والصحة النفسية للمراهقين: ما يقوله المراهقون وأولياء أمورهم",
+        publisher: "Pew Research Center",
+        url: pewMentalHealth,
+        published_date: "2025-04-22",
+        note: "الاستطلاع الأصلي، بمقارنة السؤال عن الأقران والسؤال عن الأثر الشخصي.",
+        sort_order: 0,
+      },
+    ],
+  },
+  {
+    slug: "demo-sourced-australia-age-restrictions-qa",
+    type: "interview",
+    kicker: "سؤال وجواب",
+    title: "ماذا تعني القيود العمرية الأسترالية للأسرة؟",
+    subtitle: "دليل بصيغة سؤال وجواب يستند إلى إيضاحات الجهة التنظيمية.",
+    excerpt: "من المسؤول عن تطبيق القيود؟ وهل تُفرض غرامة على الأسرة؟ إجابات مستندة إلى الأسئلة الشائعة الرسمية.",
+    demoCoverFile: "cover-interview.png",
+    demoCoverAlt: "شخص يمسك هاتفاً فوق طاولة خشبية",
+    demoCoverCaption: "صورة توضيحية لهاتف على طاولة منزلية",
+    demoCoverCredit: "VAZHNIK / Pexels",
+    demoCoverSourceUrl: "https://www.pexels.com/photo/person-holding-mobile-phone-on-brown-wooden-table-7563459/",
+    type_data: {},
+    content_json: document(
+      paragraphNode("هذه إجابات حررتها «روابط» استناداً إلى الأسئلة الشائعة المنشورة لدى مفوضية السلامة الإلكترونية الأسترالية."),
+      {
+        type: "qaBlock",
+        attrs: {
+          question: "من المسؤول عن تطبيق القيود؟",
+          answer: "على المنصات المشمولة اتخاذ خطوات معقولة للتعامل مع حسابات المقيمين عادةً في أستراليا دون السادسة عشرة. وتوضح المفوضية أن الإجراء التنظيمي يخص المنصات المعنية.",
+        },
+      },
+      {
+        type: "qaBlock",
+        attrs: {
+          question: "هل تُفرض غرامة على الأسرة إذا احتفظ الابن بحسابه؟",
+          answer: "تقول المفوضية إن القواعد لا تفرض غرامة على من هم دون السن المحددة أو على أسرهم. وتحذر من الرسائل التي تدّعي وجود غرامة وتطلب دفعها.",
+        },
+      },
+      {
+        type: "qaBlock",
+        attrs: {
+          question: "هل يقتصر التطبيق على المواطنين الأستراليين؟",
+          answer: "المعيار الذي توضحه المفوضية هو الإقامة المعتادة في أستراليا. وتختلف أوضاع الزوار والمقيمين وفق ظروف الإقامة الفعلية.",
+        },
+      }
+    ),
+    sources: [
+      {
+        kind: "document",
+        title: "الأسئلة الشائعة حول الحد الأدنى لسن الحسابات",
+        publisher: "eSafety Commissioner",
+        url: esafetyFaq,
+        published_date: null,
+        note: "إيضاحات المسؤولية والغرامات والإقامة المعتادة.",
+        sort_order: 0,
+      },
+    ],
+  },
+  {
+    slug: "demo-sourced-bedtime-screen-use-study",
+    type: "story",
+    kicker: "كيف جرى القياس",
+    title: "من آخر نظرة إلى الشاشة حتى أول لحظة نوم",
+    subtitle: "قصة دراسة تابعت استخدام الشاشات عند موعد النوم في نيوزيلندا.",
+    excerpt: "تابع باحثون ليالي 79 مشاركاً. وحين فصلوا بين استخدام الشاشة قبل دخول السرير وبعده، ظهر فرق مهم.",
+    demoCoverFile: "cover-story.png",
+    demoCoverAlt: "وهج شاشة هاتف يضيء يدي شخص مستلق في الظلام",
+    demoCoverCaption: "استخدام الهاتف في السرير، صورة توضيحية",
+    demoCoverCredit: "SHVETS production / Pexels",
+    demoCoverSourceUrl: "https://www.pexels.com/photo/a-woman-using-a-mobile-phone-while-on-lying-on-the-bed-8036934/",
+    type_data: { story_format: "experiment", duration: "عدة ليالٍ لكل مشارك" },
+    content_json: document(
+      paragraphNode("بدأ التسجيل قبل موعد النوم بساعتين. وفي الدراسة التي قادها برادلي بروسنان في نيوزيلندا، وثّق الباحثون استخدام الشاشات بكاميرات واستخدموا أجهزة قياس الحركة لتقدير النوم. شمل التحليل 79 مشاركاً بين الحادية عشرة والرابعة عشرة."),
+      headingNode(2, "قبل دخول السرير وبعده"),
+      paragraphNode("قارن الفريق ليالي متكررة للشخص نفسه. وفي الساعتين السابقتين لدخول السرير لم يجد ارتباطاً واضحاً بين إجمالي وقت الشاشة ومعظم مقاييس النوم. وبعد دخول السرير ارتبط الاستخدام بنوم أقصر، وبرز الارتباط مع الأنشطة التفاعلية وتعدد المهام."),
+      headingNode(2, "وماذا عن الفيديوهات القصيرة؟"),
+      paragraphNode("توثق الدراسة توقيت السلوك ونوعه. وفي استطلاع منفصل، قال 37% من مستخدمي تيك توك المراهقين في الولايات المتحدة إن المنصة تضر مقدار نومهم. يصف الرقم تقييم المشاركين لتجربتهم، بينما تقيس الدراسة النيوزيلندية أوقات الاستخدام والنوم. ويجيب كل منهما عن سؤال مختلف.")
+    ),
+    sources: [
+      {
+        kind: "study",
+        title: "استخدام الشاشات وقت النوم ومدة النوم وجودته لدى اليافعين",
+        publisher: "JAMA Pediatrics",
+        url: "https://pubmed.ncbi.nlm.nih.gov/39226046/",
+        published_date: "2024-09-03",
+        note: "دراسة رصدية بقياسات متكررة.",
+        sort_order: 0,
+      },
+      {
+        kind: "data",
+        title: "تجارب المراهقين على تيك توك وإنستغرام وسناب شات",
+        publisher: "Pew Research Center",
+        url: pewPlatforms,
+        published_date: "2026-04-15",
+        note: "استطلاع ذاتي، يتضمن مقارنة إجابات مستخدمي كل منصة عن النوم.",
+        sort_order: 1,
+      },
+    ],
+  },
+  {
+    slug: "demo-sourced-hbsc-social-media-data",
+    type: "data_report",
+    kicker: "بيانات المراهقين",
+    title: "من 7% إلى 11%: الاستخدام الإشكالي لمنصات التواصل لدى المراهقين",
+    subtitle: "ماذا يرصد مسح السلوك الصحي لطلبة المدارس، وكيف تُقرأ المقارنة بين جولتيه؟",
+    excerpt: "وجد مسح دولي ارتفاعاً بأربع نقاط مئوية بين جولتي 2018 و2022 في نسبة من ظهرت لديهم مؤشرات استخدام إشكالي.",
+    demoCoverFile: "cover-data.png",
+    demoCoverAlt: "مجموعة من الأشخاص يمسكون هواتفهم في الهواء الطلق",
+    demoCoverCaption: "صورة توضيحية، لا تظهر مشاركين في المسح",
+    demoCoverCredit: "fauxels / Pexels",
+    demoCoverSourceUrl: "https://www.pexels.com/photo/photo-of-people-holding-their-phones-3228759/",
+    type_data: {
+      data_source: "مسح السلوك الصحي لطلبة المدارس (HBSC)، مكتب منظمة الصحة العالمية لأوروبا",
+      sample_size: "نحو 280 ألف مشارك في الجولة الأحدث",
+      dataset_url: whoHbscReport,
+      methodology_note: "استبيان لطلبة في أعمار 11 و13 و15 سنة عبر 44 بلداً ومنطقة في جولة 2021–2022. الأرقام مأخوذة من تقرير المسح المنشور.",
+    },
+    content_json: document(
+      paragraphNode("في تقرير نشره المكتب الإقليمي لمنظمة الصحة العالمية لأوروبا عام 2024، بلغت نسبة المراهقين الذين ظهرت لديهم مؤشرات استخدام إشكالي لوسائل التواصل 11% في جولة 2022، مقابل 7% في جولة 2018."),
+      {
+        type: "dataChartBlock",
+        attrs: {
+          title: "نسبة المراهقين الذين ظهرت لديهم مؤشرات استخدام إشكالي",
+          chartType: "bar",
+          unit: "%",
+          sourceName: "منظمة الصحة العالمية لأوروبا، مسح HBSC",
+          sourceUrl: whoHbscReport,
+          rows: [
+            { label: "2018", value: 7 },
+            { label: "2022", value: 11 },
+          ],
+        },
+      },
+      headingNode(2, "ماذا يقيس المؤشر؟"),
+      paragraphNode("يستند المؤشر إلى إجابات عن القدرة على ضبط الاستخدام وما يرتبط به من عواقب سلبية. وتعرض المقارنة نسباً مجمّعة لجولتين. أما تقدير وضع بلد بعينه فيحتاج إلى الرجوع إلى جداول ذلك البلد في التقرير."),
+      paragraphNode("شملت الجولة الأحدث نحو 280 ألف مشارك من الفئات العمرية 11 و13 و15 سنة في 44 بلداً ومنطقة في أوروبا وآسيا الوسطى وكندا.")
+    ),
+    sources: [
+      {
+        kind: "data",
+        title: "استخدام وسائل التواصل والألعاب لدى المراهقين: نتائج مسح HBSC",
+        publisher: "WHO Regional Office for Europe",
+        url: whoHbscReport,
+        published_date: "2024-09-24",
+        note: "التقرير الدولي ومنهجية المسح وجداول النتائج.",
         sort_order: 0,
       },
     ],
@@ -447,21 +310,29 @@ export const DEMO_ARTICLE_BLUEPRINTS: DemoArticleBlueprint[] = [
 ];
 
 export const DEMO_COLLECTION_BLUEPRINT = {
-  slug: "demo-collection-digital-balance",
-  title: "ملف المعاينة: هندسة الانتباه وعادات الشاشة",
-  intro:
-    "ملف تمهيدي يجمع تحقيقاً ميدانياً وحواراً وتقرير بيانات لاستعراض بنية الملفات الخاصة في روابط.",
+  slug: "demo-sourced-school-platforms-screen-habits",
+  title: "ملف المعاينة: المدرسة والمنصات وعادات الشاشة",
+  intro: "قراءة في سياسات المدارس وبيانات استخدام المراهقين وأسئلة الأسر عن حدود السن على المنصات.",
   articleSlugs: [
-    "demo-investigation-night-notifications",
-    "demo-data-youth-screen-hours",
-    "demo-interview-neuroscience-sleep",
+    "demo-sourced-australia-age-restrictions",
+    "demo-sourced-australia-age-restrictions-qa",
+    "demo-sourced-unesco-school-phone-bans",
+    "demo-sourced-pew-teen-social-media-views",
+    "demo-sourced-bedtime-screen-use-study",
+    "demo-sourced-hbsc-social-media-data",
   ],
 };
+
+export function getBundledDemoCoverPath(storagePath: string): string | undefined {
+  const blueprint = DEMO_ARTICLE_BLUEPRINTS.find(({ slug }) => storagePath === `demo/${slug}.png`);
+  return blueprint ? `/demo/${blueprint.demoCoverFile}` : undefined;
+}
 
 export function prepareDemoArticleRecord(
   bp: DemoArticleBlueprint,
   actorId: string,
-  publishedAtIso: string
+  publishedAtIso: string,
+  coverMediaId: string | null = null
 ) {
   const plainText = extractPlainTextFromTipTap(bp.content_json);
   const readingTimeMin = calculateReadingTimeMinutes(plainText);
@@ -469,23 +340,21 @@ export function prepareDemoArticleRecord(
   return {
     type: bp.type,
     status: "published" as const,
-    kicker: bp.kicker,
+    kicker: `معاينة · ${bp.kicker}`,
     title: bp.title,
     subtitle: bp.subtitle,
     excerpt: bp.excerpt,
     slug: bp.slug,
     content_json: bp.content_json as Json,
     content_text: plainText,
-    cover_media_id: null,
+    cover_media_id: coverMediaId,
     reading_time_min: readingTimeMin,
     type_data: bp.type_data as unknown as Json,
     seo_meta: {
       meta_title: bp.title,
       meta_description: bp.excerpt,
     } as Json,
-    facts_reviewed: true,
-    facts_reviewed_by: actorId,
-    facts_reviewed_at: publishedAtIso,
+    facts_reviewed: false,
     published_at: publishedAtIso,
     is_demo: true,
     created_by: actorId,

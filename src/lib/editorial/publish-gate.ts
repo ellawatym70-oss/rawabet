@@ -37,6 +37,7 @@ export type ChecklistKey =
   | "type_selected"
   | "body_content"
   | "cover_alt_text"
+  | "inline_image_alt_text"
   | "type_requirements"
   | "source_attribution"
   | "facts_reviewed"
@@ -72,6 +73,53 @@ interface SourceAttributedNodeAttrs {
 
 function hasText(val: unknown): boolean {
   return typeof val === "string" && val.trim().length > 0;
+}
+
+function allInlineImagesHaveAlt(node: unknown): boolean {
+  if (!node || typeof node !== "object") return true;
+  const candidate = node as {
+    type?: unknown;
+    attrs?: { alt?: unknown } | null;
+    content?: unknown;
+  };
+
+  if (
+    (candidate.type === "image" || candidate.type === "editorialImage") &&
+    !hasText(candidate.attrs?.alt)
+  ) {
+    return false;
+  }
+
+  return !Array.isArray(candidate.content) ||
+    candidate.content.every(allInlineImagesHaveAlt);
+}
+
+export function evaluateImageAltChecklist(
+  input: Pick<PublishChecklistInput, "contentJson" | "coverMediaId" | "coverAltText">
+): ChecklistItem[] {
+  const coverAltValid = !input.coverMediaId || hasText(input.coverAltText);
+
+  return [
+    {
+      key: "cover_alt_text",
+      label: "الوصف البديل لصورة الغلاف (عند وجود غلاف)",
+      passed: coverAltValid,
+      required: true,
+      hint: coverAltValid ? undefined : "أضف وصفاً بديلاً لصورة الغلاف.",
+    },
+    evaluateInlineImageAlt(input.contentJson),
+  ];
+}
+
+export function evaluateInlineImageAlt(contentJson: unknown): ChecklistItem {
+  const passed = allInlineImagesHaveAlt(contentJson);
+  return {
+    key: "inline_image_alt_text",
+    label: "الوصف البديل لكل صورة داخل المتن",
+    passed,
+    required: true,
+    hint: passed ? undefined : "أضف وصفاً بديلاً لكل صورة داخل متن المادة.",
+  };
 }
 
 function collectAttributedNodes(
@@ -168,7 +216,7 @@ function evaluateTypeRequirements(
  * Type-Aware Pre-Publish Quality Gate:
  * - Removes mandatory internal axes (`الأسباب/المخاطر/الحلول`).
  * - Enforces format-specific requirements for investigation, interview, data_report, and news.
- * - Requires cover Alt Text when a cover image is attached, and strict attribution
+ * - Requires alt text for cover and inline images, and strict attribution
  *   for pullStatBlock / dataChartBlock blocks and investigative/data pieces.
  */
 export function evaluatePublishChecklist(
@@ -180,11 +228,6 @@ export function evaluatePublishChecklist(
 
   const hasValidType = VALID_ARTICLE_TYPES.has(input.type);
   const hasEnoughBody = input.contentText.trim().length >= 30;
-
-  const hasCover = Boolean(input.coverMediaId);
-  const coverAltValid = !hasCover
-    ? true
-    : Boolean(input.coverAltText && input.coverAltText.trim().length > 0);
 
   const attributedNodes: SourceAttributedNodeAttrs[] = [];
   collectAttributedNodes(input.contentJson, attributedNodes);
@@ -251,17 +294,7 @@ export function evaluatePublishChecklist(
         ? undefined
         : "يجب أن يحتوي متن المادة على محتوى تحريري مكتمل (30 حرفاً على الأقل).",
     },
-    {
-      key: "cover_alt_text",
-      label: "الوصف البديل لصورة الغلاف (عند وجود غلاف)",
-      passed: coverAltValid,
-      required: true,
-      hint: !hasCover
-        ? "مادة نصية بلا صورة غلاف — مقبول تحريرياً."
-        : coverAltValid
-          ? undefined
-          : "صورة الغلاف المختارة تفتقر إلى وصف بديل (Alt Text).",
-    },
+    ...evaluateImageAltChecklist(input),
     {
       key: "type_requirements",
       label: typeReqs.label,

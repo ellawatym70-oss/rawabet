@@ -7,6 +7,7 @@ export interface StateNoticeProps {
   variant: "empty" | "error";
   title: string;
   description: string;
+  headingAs?: "h2" | "h3";
   actionLabel?: string;
   actionHref?: string;
   onAction?: () => void;
@@ -20,6 +21,7 @@ export function StateNotice({
   variant,
   title,
   description,
+  headingAs: Heading = "h3",
   actionLabel,
   actionHref,
   onAction,
@@ -41,9 +43,9 @@ export function StateNotice({
       />
 
       <div className="max-w-md space-y-1.5">
-        <h3 className="text-[length:var(--text-h3)] font-semibold leading-[var(--leading-h3)] text-ink-primary">
+        <Heading className="text-[length:var(--text-h3)] font-semibold leading-[var(--leading-h3)] text-ink-primary">
           {title}
-        </h3>
+        </Heading>
         <p className="text-[length:var(--text-meta)] leading-[var(--leading-meta)] text-ink-secondary">
           {description}
         </p>

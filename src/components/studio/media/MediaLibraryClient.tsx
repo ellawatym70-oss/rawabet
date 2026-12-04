@@ -14,7 +14,8 @@ import { Modal } from "@/components/ui/Modal";
 import { StateNotice } from "@/components/ui/StateNotice";
 import { useToast } from "@/components/ui/Toast";
 import { canDeleteMedia, canEditMedia, type EditorialProfile } from "@/lib/auth/rbac";
-import { getMediaPublicUrl, type MediaAssetRow } from "@/lib/editorial/types";
+import { getMediaPublicUrl } from "@/lib/editorial/media-url";
+import type { MediaAssetRow } from "@/lib/editorial/types";
 import { FocalPointPicker } from "./FocalPointPicker";
 import { MediaUploadForm } from "./MediaUploadForm";
 
@@ -348,6 +349,7 @@ export function MediaLibraryClient({
               >
                 <Input
                   id="edit-media-alt"
+                  required
                   density="studio"
                   value={editAlt}
                   hasError={Boolean(editError)}
@@ -363,28 +365,32 @@ export function MediaLibraryClient({
               <FormField
                 htmlFor="edit-media-caption"
                 label="التعليق أسفل الصورة"
+                required
                 className="md:col-span-2"
               >
                 <Input
                   id="edit-media-caption"
+                  required
                   density="studio"
                   value={editCaption}
                   onChange={(e) => setEditCaption(e.target.value)}
                 />
               </FormField>
 
-              <FormField htmlFor="edit-media-credit" label="المصدر / المصوّر">
+              <FormField htmlFor="edit-media-credit" label="المصدر / المصوّر" required>
                 <Input
                   id="edit-media-credit"
+                  required
                   density="studio"
                   value={editCredit}
                   onChange={(e) => setEditCredit(e.target.value)}
                 />
               </FormField>
 
-              <FormField htmlFor="edit-media-license" label="الترخيص">
+              <FormField htmlFor="edit-media-license" label="الترخيص" required>
                 <Input
                   id="edit-media-license"
+                  required
                   density="studio"
                   value={editLicense}
                   onChange={(e) => setEditLicense(e.target.value)}

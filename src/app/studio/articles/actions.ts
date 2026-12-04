@@ -15,6 +15,7 @@ import {
   extractPlainTextFromTipTap,
   generateEditorialSlug,
 } from "@/lib/editorial/helpers";
+import { evaluateImageAltChecklist } from "@/lib/editorial/publish-gate";
 import type {
   ArticleSourceInput,
   AuthorAssignment,
@@ -569,6 +570,29 @@ export async function saveArticleDraftAction(
       error:
         "تم تحديث هذه المسودة من قِبل محرر آخر أثناء تعديلك. أعد تحميل أحدث نسخة قبل المتابعة حتى لا تُفقد التغييرات.",
     };
+  }
+
+  if (existingArticle.status === "published" || existingArticle.status === "scheduled") {
+    const cover = data.cover_media_id
+      ? await supabase.from("media").select("alt_text").eq("id", data.cover_media_id).maybeSingle()
+      : null;
+    if (cover?.error) {
+      return { ok: false, code: "ERROR", error: "تعذّر التحقق من بيانات صورة الغلاف. حاول مجدداً." };
+    }
+
+    const failedCheck = evaluateImageAltChecklist({
+      contentJson: data.content_json,
+      coverMediaId: data.cover_media_id,
+      coverAltText: cover?.data?.alt_text,
+    }).find((item) => !item.passed);
+
+    if (failedCheck) {
+      return {
+        ok: false,
+        code: "VALIDATION",
+        error: failedCheck.hint ?? failedCheck.label,
+      };
+    }
   }
 
   const { data: updated, error: updateError } = await supabase

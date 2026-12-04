@@ -1,7 +1,6 @@
 import type { Metadata } from "next";
 import { Breadcrumbs } from "@/components/public/Breadcrumbs";
-import { SavedListClient } from "@/components/public/SavedListClient";
-import { getPublicSiteSettings } from "@/lib/public/queries";
+import { SavedReadingList } from "@/components/public/SavedReadingList";
 
 export const metadata: Metadata = {
   title: "قائمة القراءة لاحقاً",
@@ -9,9 +8,7 @@ export const metadata: Metadata = {
     "قائمة القراءة المحفوظة محلياً على جهازك دون حسابات أو ملفات تتبع.",
 };
 
-export default async function SavedReadingListPage() {
-  const settings = await getPublicSiteSettings();
-
+export default function SavedReadingListPage() {
   return (
     <div
       className="mx-auto w-full px-4 py-8 md:px-6 md:py-12"
@@ -19,7 +16,7 @@ export default async function SavedReadingListPage() {
     >
       <Breadcrumbs items={[{ label: "قائمة القراءة لاحقاً" }]} />
       <div className="max-w-4xl">
-        <SavedListClient numeralStyle={settings.numeralStyle.article} />
+        <SavedReadingList />
       </div>
     </div>
   );

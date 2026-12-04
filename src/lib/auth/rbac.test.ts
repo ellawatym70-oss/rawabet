@@ -194,6 +194,9 @@ describe("RBAC matrix enforcement", () => {
   it("validates safe relative redirect paths to block open redirects", () => {
     assert.equal(safeRedirectPath("/studio"), "/studio");
     assert.equal(safeRedirectPath("/studio/articles?status=draft"), "/studio/articles?status=draft");
+    assert.equal(safeRedirectPath("/studio/articles?q=%D8%B9%D8%B1%D8%A8%D9%8A"), "/studio/articles?q=%D8%B9%D8%B1%D8%A8%D9%8A");
+    assert.equal(safeRedirectPath("/studio\n/articles"), "/studio");
+    assert.equal(safeRedirectPath("/studio\t/articles"), "/studio");
     assert.equal(safeRedirectPath("//evil.example/phish"), "/studio");
     assert.equal(safeRedirectPath("/\\evil.example"), "/studio");
     assert.equal(safeRedirectPath("https://evil.example"), "/studio");

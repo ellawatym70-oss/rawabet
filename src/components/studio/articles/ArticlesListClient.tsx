@@ -1,5 +1,7 @@
 "use client";
 
+import { useRefreshBrowserData } from "@/components/ui/BrowserData";
+
 import { useMemo, useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -77,6 +79,7 @@ export function ArticlesListClient({
   hasDemoArticles,
   initialFilters,
 }: ArticlesListClientProps) {
+  const refresh = useRefreshBrowserData();
   const router = useRouter();
   const { pushToast } = useToast();
   const [isPending, startTransition] = useTransition();
@@ -274,7 +277,7 @@ export function ArticlesListClient({
       setDeleteTarget(null);
       setSelectedIds((prev) => prev.filter((id) => id !== deleteTarget.id));
       pushToast({ message: "تم حذف المادة بنجاح.", tone: "calm" });
-      router.refresh();
+      refresh();
     } finally {
       setDeletingSingle(false);
     }
@@ -304,7 +307,7 @@ export function ArticlesListClient({
             : `تم حذف ${res.processedCount ?? 0} مواد نهائياً.`,
         tone: "calm",
       });
-      router.refresh();
+      refresh();
     } finally {
       setRunningBulk(false);
     }

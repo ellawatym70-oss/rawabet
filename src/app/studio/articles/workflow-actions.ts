@@ -18,6 +18,7 @@ import {
   extractPlainTextFromTipTap,
 } from "@/lib/editorial/helpers";
 import {
+  evaluateInlineImageAlt,
   evaluatePublishChecklist,
   type GateTypeDataLike,
   type PublishChecklistResult,
@@ -248,11 +249,14 @@ export async function transitionArticleStatusAction(
   if (nextStatus === "published" || nextStatus === "scheduled") {
     let coverAltText: string | null = null;
     if (existing.cover_media_id) {
-      const { data: coverRow } = await supabase
+      const { data: coverRow, error: coverError } = await supabase
         .from("media")
         .select("alt_text")
         .eq("id", existing.cover_media_id)
         .maybeSingle();
+      if (coverError) {
+        return { ok: false, code: "ERROR", error: "تعذّر التحقق من بيانات صورة الغلاف. حاول مجدداً." };
+      }
       coverAltText = coverRow?.alt_text ?? null;
     }
 
@@ -787,7 +791,7 @@ export async function restoreArticleRevisionAction(input: {
   const [{ data: existing }, { data: rev }] = await Promise.all([
     supabase
       .from("articles")
-      .select("id, status, created_by, version")
+      .select("id, status, created_by, version, slug")
       .eq("id", input.articleId)
       .maybeSingle(),
     supabase
@@ -837,6 +841,18 @@ export async function restoreArticleRevisionAction(input: {
     snap.content_json && typeof snap.content_json === "object"
       ? (snap.content_json as Json)
       : ({ type: "doc", content: [{ type: "paragraph" }] } as Json);
+
+  if (existing.status === "published" || existing.status === "scheduled") {
+    const altCheck = evaluateInlineImageAlt(contentJson);
+    if (!altCheck.passed) {
+      return {
+        ok: false,
+        code: "QUALITY_GATE",
+        error: "النسخة التاريخية فيها صور داخل المتن من غير وصف بديل.",
+      };
+    }
+  }
+
   const plainText = extractPlainTextFromTipTap(contentJson);
   const readingTimeMin = calculateReadingTimeMinutes(plainText);
 
@@ -871,6 +887,14 @@ export async function restoreArticleRevisionAction(input: {
     action: "updated",
     metadata: { restored_revision_version: rev.version },
   });
+
+  if (existing.status === "published") {
+    revalidateEditorialContent({
+      slug: existing.slug,
+      affectsFrontpage: true,
+      affectsArticlesList: true,
+    });
+  }
 
   revalidatePath(`/studio/articles/${input.articleId}`);
   return {

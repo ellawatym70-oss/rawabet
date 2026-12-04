@@ -1,5 +1,7 @@
 "use client";
 
+import { useRefreshBrowserData } from "@/components/ui/BrowserData";
+
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -57,6 +59,7 @@ import {
   extractPlainTextFromTipTap,
 } from "@/lib/editorial/helpers";
 import { evaluatePublishChecklist } from "@/lib/editorial/publish-gate";
+import { classifyDraftRecovery, reconcileDraftSave } from "@/lib/editorial/draft-save";
 import type {
   ArticleRevisionItem,
   ArticleSeoMeta,
@@ -143,6 +146,7 @@ export function ArticleEditorWorkspace({
   authorName,
   siteHostLabel,
 }: ArticleEditorWorkspaceProps) {
+  const refresh = useRefreshBrowserData();
   const router = useRouter();
   const { pushToast } = useToast();
 
@@ -179,6 +183,8 @@ export function ArticleEditorWorkspace({
   } | null>(null);
   const [pendingRecovery, setPendingRecovery] =
     useState<StoredLocalBackup | null>(null);
+  const recoveryVersion = mode === "create" && !articleId ? null : version;
+  const recoveryKind = classifyDraftRecovery(pendingRecovery, recoveryVersion);
   const [editorResetKey, setEditorResetKey] = useState(0);
 
   const [inspectorOpen, setInspectorOpen] = useState(true);
@@ -269,27 +275,16 @@ export function ArticleEditorWorkspace({
         const raw = window.localStorage.getItem(key);
         if (!raw) return;
         const parsed = JSON.parse(raw) as StoredLocalBackup;
-        if (!parsed || typeof parsed !== "object" || !parsed.draft) return;
-
-        const serverTime = initialArticle.updated_at
-          ? Date.parse(initialArticle.updated_at)
-          : 0;
-        const isNewer =
-          mode === "create" ||
-          (Number.isFinite(parsed.savedAt) && parsed.savedAt > serverTime);
-
-        if (isNewer && parsed.draft.title?.trim()) {
+        if (classifyDraftRecovery(parsed, mode === "create" ? null : initialArticle.version) !== "invalid") {
           setPendingRecovery(parsed);
-        } else {
-          window.localStorage.removeItem(key);
         }
       } catch {
-        window.localStorage.removeItem(key);
+        // Storage may be blocked or the saved data may be unreadable.
       }
     }, 0);
 
     return () => window.clearTimeout(timer);
-  }, [effectiveEditable, initialArticle.id, initialArticle.updated_at, mode]);
+  }, [effectiveEditable, initialArticle.id, initialArticle.version, mode]);
 
   const writeLocalBackup = useCallback(
     (snapshot: DraftSnapshot, currentId: string | null, currentVer: number) => {
@@ -378,6 +373,7 @@ export function ArticleEditorWorkspace({
 
         if (!res.ok) {
           if (res.code === "CONFLICT") {
+            writeLocalBackup(latestDraftRef.current, targetId, targetVersion);
             setConflictState({
               message:
                 res.error ??
@@ -403,7 +399,7 @@ export function ArticleEditorWorkspace({
             return false;
           }
 
-          writeLocalBackup(currentDraft, targetId, targetVersion);
+          writeLocalBackup(latestDraftRef.current, targetId, targetVersion);
           setSaveStatus("offline_backup");
           setSaveMessage(
             res.error ?? "تعذّر الحفظ على الخادم؛ التغييرات محفوظة محلياً."
@@ -414,11 +410,6 @@ export function ArticleEditorWorkspace({
         const nextId = res.articleId ?? targetId;
         const nextVersion = res.version ?? targetVersion;
 
-        clearLocalBackup(targetId);
-        if (nextId) {
-          clearLocalBackup(nextId);
-        }
-
         if (!targetId && nextId && typeof window !== "undefined") {
           window.history.replaceState(null, "", `/studio/articles/${nextId}`);
         }
@@ -428,22 +419,29 @@ export function ArticleEditorWorkspace({
         setArticleId(nextId ?? null);
         setVersion(nextVersion);
 
-        const currentLatest = latestDraftRef.current;
-        const syncedDraft: DraftSnapshot = {
-          ...currentLatest,
-          slug: currentLatest.slug || res.slug || currentLatest.slug,
-          sources: res.savedSources ?? currentLatest.sources,
-        };
+        const { draft: syncedDraft, hasPendingEdits } = reconcileDraftSave(
+          currentDraft,
+          latestDraftRef.current,
+          res
+        );
         latestDraftRef.current = syncedDraft;
         setDraft(syncedDraft);
 
+        isDirtyRef.current = hasPendingEdits;
+        setSaveMessage(null);
+
+        if (hasPendingEdits) {
+          writeLocalBackup(syncedDraft, nextId, nextVersion);
+          pendingQueuedSaveRef.current = true;
+          setSaveStatus("dirty");
+          return true;
+        }
+
+        clearLocalBackup(nextId);
         if (typeof res.readingTimeMin === "number") {
           setReadingTimeMin(res.readingTimeMin);
         }
-
-        isDirtyRef.current = false;
         setSaveStatus("saved");
-        setSaveMessage(null);
         if (trigger === "manual") {
           pushToast({ message: "تم حفظ المسودة.", tone: "calm" });
         }
@@ -564,7 +562,7 @@ export function ArticleEditorWorkspace({
       setDeleteModalOpen(false);
       pushToast({ message: "تم حذف المادة بنجاح.", tone: "calm" });
       router.push("/studio/articles");
-      router.refresh();
+      refresh();
     } finally {
       setDeletingArticle(false);
     }
@@ -689,7 +687,7 @@ export function ArticleEditorWorkspace({
         message: toastByStatus[nextStatus] ?? "تم تحديث حالة المادة.",
         tone: "calm",
       });
-      router.refresh();
+      refresh();
     } finally {
       setWorkflowBusy(false);
     }
@@ -731,7 +729,7 @@ export function ArticleEditorWorkspace({
           : "تم حفظ نسخة مراجعة للمادة المنشورة.",
         tone: "calm",
       });
-      router.refresh();
+      refresh();
     } finally {
       setWorkflowBusy(false);
     }
@@ -776,7 +774,7 @@ export function ArticleEditorWorkspace({
           : "تم إلغاء اعتماد تدقيق الحقائق.",
         tone: "calm",
       });
-      router.refresh();
+      refresh();
     } finally {
       setTogglingFacts(false);
     }
@@ -874,7 +872,7 @@ export function ArticleEditorWorkspace({
         setSaveStatus("saved");
       }
       pushToast({ message: "تمت استعادة النسخة المختارة.", tone: "calm" });
-      router.refresh();
+      refresh();
     } finally {
       setRestoringRevisionId(null);
     }
@@ -1261,9 +1259,8 @@ export function ArticleEditorWorkspace({
             size="studio"
             icon={<RefreshCw size={15} strokeWidth={1.5} aria-hidden="true" />}
             onClick={() => {
-              clearLocalBackup(articleId);
               setConflictState(null);
-              router.refresh();
+              refresh();
               if (typeof window !== "undefined") {
                 window.location.reload();
               }
@@ -1285,7 +1282,9 @@ export function ArticleEditorWorkspace({
               توجد نسخة احتياطية محلية غير مرفوعة على الخادم
             </p>
             <p className="text-[length:var(--text-caption)] text-ink-secondary">
-              حُفظت على هذا المتصفح أثناء تعذّر الاتصال بعنوان «{pendingRecovery.draft.title}».
+              {recoveryKind === "version-mismatch"
+                ? "تختلف النسخة المحلية عن إصدار الخادم الحالي. نزّلها لمراجعة التعديلات يدوياً."
+                : "يمكنك استعادة التعديلات المحفوظة في هذا المتصفح ومتابعة التحرير."}
             </p>
           </div>
 
@@ -1306,6 +1305,19 @@ export function ArticleEditorWorkspace({
               variant="primary"
               size="compact"
               onClick={() => {
+                const currentVersion = latestArticleIdRef.current ? latestVersionRef.current : null;
+                if (classifyDraftRecovery(pendingRecovery, currentVersion) === "version-mismatch") {
+                  const file = new Blob([JSON.stringify(pendingRecovery, null, 2)], {
+                    type: "application/json",
+                  });
+                  const url = URL.createObjectURL(file);
+                  const link = document.createElement("a");
+                  link.href = url;
+                  link.download = "rawabet-draft-backup.json";
+                  link.click();
+                  window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+                  return;
+                }
                 const raw = pendingRecovery.draft;
                 const recovered = {
                   ...latestDraftRef.current,
@@ -1316,18 +1328,16 @@ export function ArticleEditorWorkspace({
                       ? raw.authors
                       : latestDraftRef.current.authors,
                 };
-                setDraft(recovered);
-                latestDraftRef.current = recovered;
+                updateDraft(() => recovered);
                 setEditorResetKey((k) => k + 1);
                 setPendingRecovery(null);
-                setSaveStatus("dirty");
                 pushToast({
                   message: "تمت استعادة النسخة المحلية.",
                   tone: "calm",
                 });
               }}
             >
-              استعادة النسخة المحلية
+              {recoveryKind === "version-mismatch" ? "تنزيل النسخة المحلية" : "استعادة النسخة المحلية"}
             </Button>
           </div>
         </div>

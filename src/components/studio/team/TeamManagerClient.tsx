@@ -1,7 +1,8 @@
 "use client";
 
+import { useRefreshBrowserData } from "@/components/ui/BrowserData";
+
 import { useState } from "react";
-import { useRouter } from "next/navigation";
 import { Pencil, ShieldCheck, UserPlus } from "lucide-react";
 import {
   createTeamMemberAction,
@@ -41,7 +42,7 @@ export function TeamManagerClient({
   canManage,
   members,
 }: TeamManagerClientProps) {
-  const router = useRouter();
+  const refresh = useRefreshBrowserData();
   const { pushToast } = useToast();
 
   // Create modal state
@@ -103,7 +104,7 @@ export function TeamManagerClient({
       setNewCanReviewFacts(false);
       setNewBio("");
       pushToast({ message: "تمت إضافة العضو إلى فريق التحرير.", tone: "calm" });
-      router.refresh();
+      refresh();
     } finally {
       setSaving(false);
     }
@@ -132,7 +133,7 @@ export function TeamManagerClient({
       }
       setEditingMember(null);
       pushToast({ message: "تم تحديث بيانات وصلاحيات العضو.", tone: "calm" });
-      router.refresh();
+      refresh();
     } finally {
       setSaving(false);
     }

@@ -3,7 +3,6 @@ import type {
   EditorialArticleType,
 } from "@/components/ui/Badge";
 import type { UserRole } from "@/lib/auth/rbac";
-import { getPublicSupabaseEnv } from "@/lib/env";
 import type { Database } from "@/types/database";
 
 export type SourceKind = Database["public"]["Enums"]["source_kind"];
@@ -188,13 +187,36 @@ export const AUTHOR_ROLE_LABELS: Record<AuthorRole, string> = {
   fact_checker: "مدقّق حقائق",
 };
 
-/**
- * Builds the public CDN URL for an object in Supabase Storage bucket 'media'
- * without any hardcoded URLs (always read from validated NEXT_PUBLIC_SUPABASE_URL).
- */
-export function getMediaPublicUrl(storagePath: string): string {
-  const { url } = getPublicSupabaseEnv();
-  const base = url.replace(/\/+$/g, "");
-  const cleanPath = storagePath.replace(/^\/+/g, "");
-  return `${base}/storage/v1/object/public/media/${cleanPath}`;
+export type CalloutVariant =
+  | "context"
+  | "methodology"
+  | "evidence"
+  | "right_of_reply";
+
+export const CALLOUT_VARIANT_META: Record<
+  CalloutVariant,
+  { label: string; description: string }
+> = {
+  context: {
+    label: "سياق",
+    description: "خلفية موجزة تشرح المصطلح أو الظاهرة للقارئ.",
+  },
+  methodology: {
+    label: "كيف حققنا؟",
+    description: "توضيح طريقة الجمع والفحص والتحقق الميداني.",
+  },
+  evidence: {
+    label: "وثيقة / شهادة",
+    description: "مقتطف موثّق من مراسلة رسمية أو إفادة أو سجل.",
+  },
+  right_of_reply: {
+    label: "حق الرد",
+    description: "رد الجهة المعنية بالتحقيق أو بيان توضيح عدم الرد.",
+  },
+};
+
+export interface TimelineEntryDraft {
+  date: string;
+  heading: string;
+  detail: string;
 }

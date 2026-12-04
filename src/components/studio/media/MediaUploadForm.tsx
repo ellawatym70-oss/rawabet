@@ -15,6 +15,7 @@ import { FormField } from "@/components/ui/FormField";
 import { Input } from "@/components/ui/Input";
 import {
   ALLOWED_MEDIA_MIME_TYPES,
+  validateMediaFile,
   validateMediaUpload,
 } from "@/lib/editorial/helpers";
 import type { MediaAssetRow } from "@/lib/editorial/types";
@@ -96,10 +97,9 @@ export function MediaUploadForm({
         ? "video/mp4"
         : file.type;
 
-    const preCheck = validateMediaUpload({
+    const preCheck = validateMediaFile({
       mimeType: fallbackMime,
       sizeBytes: file.size,
-      altText: altText.trim() || "placeholder",
     });
 
     if (!preCheck.valid) {
@@ -146,6 +146,9 @@ export function MediaUploadForm({
       mimeType: selectedFile.type,
       sizeBytes: selectedFile.size,
       altText,
+      caption,
+      credit,
+      license,
     });
 
     if (!fullCheck.valid) {
@@ -307,6 +310,8 @@ export function MediaUploadForm({
         >
           <Input
             id={altId}
+            required
+            aria-describedby={altError ? `${altId}-hint ${altId}-error` : `${altId}-hint`}
             density="studio"
             value={altText}
             hasError={Boolean(altError)}
@@ -322,11 +327,13 @@ export function MediaUploadForm({
 
         <FormField
           htmlFor={captionId}
-          label="التعليق أسفل الصورة (اختياري)"
+          label="التعليق أسفل الصورة"
+          required
           className="md:col-span-2"
         >
           <Input
             id={captionId}
+            required
             density="studio"
             value={caption}
             onChange={(e) => setCaption(e.target.value)}
@@ -334,9 +341,10 @@ export function MediaUploadForm({
           />
         </FormField>
 
-        <FormField htmlFor={creditId} label="المصدر / المصوّر (اختياري)">
+        <FormField htmlFor={creditId} label="المصدر / المصوّر" required>
           <Input
             id={creditId}
+            required
             density="studio"
             value={credit}
             onChange={(e) => setCredit(e.target.value)}
@@ -344,9 +352,10 @@ export function MediaUploadForm({
           />
         </FormField>
 
-        <FormField htmlFor={licenseId} label="الترخيص (اختياري)">
+        <FormField htmlFor={licenseId} label="الترخيص" required>
           <Input
             id={licenseId}
+            required
             density="studio"
             value={license}
             onChange={(e) => setLicense(e.target.value)}

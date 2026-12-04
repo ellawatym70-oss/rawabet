@@ -24,6 +24,13 @@ describe("Editorial domain helpers", () => {
           content: [
             { type: "text", text: "يقضي المراهقون ساعات طويلة" },
             { type: "hardBreak" },
+            {
+              type: "glossaryTerm",
+              attrs: {
+                term: "اقتصاد الانتباه",
+                explanation: "منظومة تحويل تركيز الإنسان إلى سلعة رقمية.",
+              },
+            },
             { type: "text", text: "أمام المقاطع القصيرة." },
           ],
         },
@@ -123,6 +130,8 @@ describe("Editorial domain helpers", () => {
     const text = extractPlainTextFromTipTap(doc);
     assert.ok(text.includes("مقدمة التحقيق"));
     assert.ok(text.includes("يقضي المراهقون ساعات طويلة"));
+    assert.ok(text.includes("اقتصاد الانتباه"));
+    assert.ok(!text.includes("سلعة رقمية"));
     assert.ok(text.includes("أمام المقاطع القصيرة."));
     assert.ok(text.includes("68%"));
     assert.ok(text.includes("مركز أبحاث الاتزان الرقمي"));
@@ -209,8 +218,32 @@ describe("Editorial domain helpers", () => {
       mimeType: "image/webp",
       sizeBytes: 250_000,
       altText: "طفل يقرأ كتاباً ورقياً في مكتبة هادئة",
+      caption: "وقت القراءة في المكتبة",
+      credit: "أرشيف روابط",
+      license: "ملكية خاصة",
     });
     assert.equal(okRes.valid, true);
+  });
+
+  it("requires a caption, an image credit, and a license on new uploads", () => {
+    const image = {
+      mimeType: "image/jpeg",
+      sizeBytes: 50_000,
+      altText: "كتب على طاولة",
+      caption: "وقت القراءة في المكتبة",
+      credit: "أرشيف روابط",
+      license: "ملكية خاصة",
+    };
+
+    for (const [field, code] of [
+      ["caption", "MISSING_CAPTION"],
+      ["credit", "MISSING_CREDIT"],
+      ["license", "MISSING_LICENSE"],
+    ] as const) {
+      const result = validateMediaUpload({ ...image, [field]: "   " });
+      assert.equal(result.valid, false, field);
+      if (!result.valid) assert.equal(result.code, code);
+    }
   });
 
   it("detects valid image magic bytes and rejects spoofed headers", () => {

@@ -1,26 +1,37 @@
+"use client";
+
 import Link from "next/link";
 import { BrandMark } from "@/components/brand/BrandMark";
 import { FIXED_NAV_SECTIONS } from "@/lib/format/arabic";
-import {
-  getPublicNavigationData,
-  getPublicSiteSettings,
-} from "@/lib/public/queries";
+import { usePublicChrome } from "./PublicChrome";
 
-export async function PublicFooter() {
-  const [nav, settings] = await Promise.all([
-    getPublicNavigationData(),
-    getPublicSiteSettings(),
-  ]);
+function PublicFooterFallback() {
+  return (
+    <footer className="mt-16 border-t-2 border-[var(--border-strong)] bg-surface-subtle">
+      <div
+        className="mx-auto w-full px-4 py-12 md:py-16"
+        style={{ maxWidth: "var(--container-wide)" }}
+      >
+        <BrandMark size={34} withWordmark decorative />
+      </div>
+    </footer>
+  );
+}
+
+export function PublicFooter() {
+  const chrome = usePublicChrome();
+  if (!chrome) return <PublicFooterFallback />;
+  const { nav, settings } = chrome;
 
   const activeDynamicSections = [...nav.primaryItems, ...nav.overflowItems].filter(
     (item) => item.kind === "dynamic"
   );
 
   return (
-    <footer className="mt-16 border-t border-border-hairline bg-surface-subtle/60">
+    <footer className="mt-16 border-t-2 border-[var(--border-strong)] bg-surface-subtle">
       <div
-        className="mx-auto w-full px-4 py-12 md:px-6 md:py-16"
-        style={{ maxWidth: "var(--container-max)" }}
+        className="mx-auto w-full px-4 py-12 md:py-16"
+        style={{ maxWidth: "var(--container-wide)" }}
       >
         {/* Mindful Stop-Sign Editorial Seal */}
         <div className="mb-10 flex flex-col items-start justify-between gap-6 border-b border-border-hairline pb-10 md:flex-row md:items-center">

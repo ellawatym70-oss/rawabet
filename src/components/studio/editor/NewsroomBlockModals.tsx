@@ -13,34 +13,13 @@ import { Input } from "@/components/ui/Input";
 import { Modal } from "@/components/ui/Modal";
 import { Select } from "@/components/ui/Select";
 import { Textarea } from "@/components/ui/Textarea";
+import {
+  CALLOUT_VARIANT_META,
+  type CalloutVariant,
+  type TimelineEntryDraft,
+} from "@/lib/editorial/types";
 
-export type CalloutVariant =
-  | "context"
-  | "methodology"
-  | "evidence"
-  | "right_of_reply";
-
-export const CALLOUT_VARIANT_META: Record<
-  CalloutVariant,
-  { label: string; description: string }
-> = {
-  context: {
-    label: "سياق",
-    description: "خلفية موجزة تشرح المصطلح أو الظاهرة للقارئ.",
-  },
-  methodology: {
-    label: "كيف حققنا؟",
-    description: "توضيح طريقة الجمع والفحص والتحقق الميداني.",
-  },
-  evidence: {
-    label: "وثيقة / شهادة",
-    description: "مقتطف موثّق من مراسلة رسمية أو إفادة أو سجل.",
-  },
-  right_of_reply: {
-    label: "حق الرد",
-    description: "رد الجهة المعنية بالتحقيق أو بيان توضيح عدم الرد.",
-  },
-};
+export { CALLOUT_VARIANT_META, type CalloutVariant, type TimelineEntryDraft };
 
 function sanitizeOptionalHttpUrl(raw: string): string | null {
   const trimmed = raw.trim();
@@ -409,12 +388,6 @@ export function CalloutBoxInsertModal({
       </form>
     </Modal>
   );
-}
-
-export interface TimelineEntryDraft {
-  date: string;
-  heading: string;
-  detail: string;
 }
 
 export function TimelineInsertModal({
@@ -950,6 +923,97 @@ export function RelatedArticleInsertModal({
           )}
         </div>
       </div>
+    </Modal>
+  );
+}
+
+export function GlossaryTermInsertModal({
+  open,
+  onOpenChange,
+  initialTerm = "",
+  onInsert,
+}: {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  initialTerm?: string;
+  onInsert: (attrs: { term: string; explanation: string }) => void;
+}) {
+  const [term, setTerm] = useState(initialTerm);
+  const [explanation, setExplanation] = useState("");
+  const [error, setError] = useState<string | null>(null);
+
+  function handleSubmit(e: FormEvent) {
+    e.preventDefault();
+    if (!term.trim() || !explanation.trim()) {
+      setError("أدخل المصطلح وشرحه الموجز معاً.");
+      return;
+    }
+    onInsert({ term: term.trim(), explanation: explanation.trim() });
+    setTerm("");
+    setExplanation("");
+    setError(null);
+    onOpenChange(false);
+  }
+
+  return (
+    <Modal
+      open={open}
+      onOpenChange={onOpenChange}
+      title="إدراج شرح مصطلح داخل المتن"
+      description="يظهر المصطلح بخط منقّط هادئ يفتح شرحاً فوريّاً للقارئ دون مغادرة المقال."
+      size="sm"
+    >
+      <form onSubmit={handleSubmit} className="space-y-4">
+        <FormField
+          htmlFor="glossary-term-input"
+          label="المصطلح داخل الجملة"
+          required
+        >
+          <Input
+            id="glossary-term-input"
+            density="studio"
+            value={term}
+            onChange={(e) => {
+              setTerm(e.target.value);
+              if (error) setError(null);
+            }}
+            placeholder="مثال: اقتصاد الانتباه"
+          />
+        </FormField>
+
+        <FormField
+          htmlFor="glossary-explanation-input"
+          label="الشرح التحريري الموجز"
+          required
+          error={error ?? undefined}
+        >
+          <Textarea
+            id="glossary-explanation-input"
+            density="studio"
+            rows={3}
+            value={explanation}
+            onChange={(e) => {
+              setExplanation(e.target.value);
+              if (error) setError(null);
+            }}
+            placeholder="شرح واضح ومختصر يقرأه غير المتخصص بسهولة..."
+          />
+        </FormField>
+
+        <div className="flex justify-end gap-2 pt-2">
+          <Button
+            type="button"
+            variant="secondary"
+            size="studio"
+            onClick={() => onOpenChange(false)}
+          >
+            إلغاء
+          </Button>
+          <Button type="submit" variant="primary" size="studio">
+            إدراج المصطلح
+          </Button>
+        </div>
+      </form>
     </Modal>
   );
 }

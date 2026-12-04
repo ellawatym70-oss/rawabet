@@ -60,10 +60,15 @@ export function safeRedirectPath(
     return fallback;
   }
   const trimmed = raw.trim();
+  const hasControlCharacter = Array.from(trimmed).some((character) => {
+    const code = character.charCodeAt(0);
+    return code < 32 || code === 127;
+  });
   if (
     !trimmed.startsWith("/") ||
     trimmed.startsWith("//") ||
-    trimmed.startsWith("/\\")
+    trimmed.startsWith("/\\") ||
+    hasControlCharacter
   ) {
     return fallback;
   }

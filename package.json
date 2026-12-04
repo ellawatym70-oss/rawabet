@@ -3,11 +3,13 @@
     "version": "0.1.0",
     "private": true,
     "scripts": {
-        "dev": "next dev",
-        "build": "next build",
+        "dev": "next dev --webpack",
+        "build": "next build --webpack",
         "start": "next start",
         "lint": "eslint",
-        "test": "node --test \"src/**/*.test.ts\"",
+        "test": "node --test \"src/**/*.test.ts\" \"tests/local/*.test.mjs\"",
+        "test:integration": "node --test \"tests/integration/*.test.mjs\"",
+        "test:release:local": "node tests/fixtures/run-production-http.mjs",
         "bootstrap:admin": "node scripts/bootstrap-admin.mjs"
     },
     "dependencies": {

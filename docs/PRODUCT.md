@@ -111,7 +111,7 @@
 5. [ ] **البناء الإنتاجي المحلي الإلزامي:** اختبار `npm run build` ثم `npm run start` فعلياً عند كل بوابة مرحلة.
 6. [ ] **عزل التبعيات الاختيارية:** استمرار عمل التطبيق بلا أخطاء عند غياب مفاتيح التحليلات أو البريد محلياً.
 7. [ ] **دليل الإطلاق التنفيذي (`docs/DEPLOYMENT_RUNBOOK.md`):** يُصدر في المرحلة 4 مع خطوات ربط النطاق والترحيل وفحص ما بعد النشر.
-8. [ ] **جودة الأداء والتخزين المؤقت واستمرارية التطبيق:** عرض خادمي (`SSR/RSC`)، صور متجاوبة بـ `loading="lazy"` و`decoding="async"`، حركة هادئة (`120–220ms`) تحترم `prefers-reduced-motion`، منع رفع الفيديو لصالح `YouTube Click-to-Load`، تخزين مؤقت بوسوم `frontpage` و`article:{slug}` و`section:{slug}` مع ترويسات `Cache-Control`، وتحديد الأعمدة بدقة دون `select('*')` على `content_json` في القوائم مع `Supavisor` و`Error Boundaries`.
+8. [ ] **جودة الأداء والتخزين المؤقت واستمرارية التطبيق:** عرض محتوى الصفحات في المتصفح (`CSR`) بعد جلب البيانات مع بيانات فهرسة ومشاركة خادمية، صور متجاوبة بـ `loading="lazy"` و`decoding="async"`، حركة هادئة (`120–220ms`) تحترم `prefers-reduced-motion`، منع رفع الفيديو لصالح `YouTube Click-to-Load`، تخزين مؤقت بوسوم `frontpage` و`article:{slug}` و`section:{slug}` مع ترويسات `Cache-Control` للوسائط و`no-store` للـJSON القابل للتغيير، وتحديد الأعمدة بدقة دون `select('*')` على `content_json` في القوائم مع `Supavisor` و`Error Boundaries`.
 
 ---
 

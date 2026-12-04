@@ -145,9 +145,9 @@ export function StudioShell({
 
   return (
     <ToastProvider>
-      <div className="flex min-h-dvh flex-col bg-surface-canvas text-ink-primary">
+      <div className="flex min-h-dvh flex-col bg-surface-canvas text-ink-primary lg:h-dvh lg:overflow-hidden">
       {/* Studio Top Bar */}
-      <header className="sticky top-0 z-30 border-b border-border-hairline bg-surface-elevated">
+      <header className="sticky top-0 z-30 shrink-0 border-b border-border-hairline bg-surface-elevated lg:static">
         <div
           className="flex w-full flex-wrap items-center justify-between gap-3 px-4 md:px-6"
           style={{ minHeight: "var(--nav-height)" }}
@@ -211,10 +211,10 @@ export function StudioShell({
       </header>
 
       {/* Main Studio Body: Right Sidebar (start in RTL) + Fluid Content */}
-      <div className="flex flex-1">
+      <div className="flex min-h-0 flex-1">
         <aside
           aria-label="القائمة التحريرية الجانبية"
-          className="hidden w-64 shrink-0 border-e border-border-hairline bg-surface-subtle lg:flex lg:flex-col lg:justify-between"
+          className="hidden w-64 shrink-0 border-e border-border-hairline bg-surface-subtle lg:flex lg:flex-col lg:justify-between lg:overflow-y-auto"
         >
           <NavList items={navItems} pathname={pathname} />
 
@@ -224,7 +224,7 @@ export function StudioShell({
           </div>
         </aside>
 
-        <main className="min-w-0 flex-1 px-4 py-6 md:px-8 md:py-8">
+        <main className="min-w-0 flex-1 px-4 py-6 md:px-8 md:py-8 lg:overflow-y-auto">
           <div className="mx-auto w-full max-w-[var(--container-max)]">
             {children}
           </div>

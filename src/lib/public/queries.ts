@@ -1,7 +1,8 @@
 import { cacheLife, cacheTag } from "next/cache";
 import type { EditorialArticleType } from "@/components/ui/Badge";
 import { CACHE_TAGS } from "@/lib/cache/tags";
-import { getMediaPublicUrl } from "@/lib/editorial/types";
+import { getBundledDemoCoverPath } from "@/lib/editorial/demo-seed";
+import { getMediaPublicUrl } from "@/lib/editorial/media-url";
 import {
   buildPublicNavigation,
   type BuiltPublicNavigation,
@@ -10,11 +11,17 @@ import {
   type PublicNavCounts,
 } from "@/lib/format/arabic";
 import { createPublicClient } from "@/lib/supabase/public";
+import { ARTICLE_PUBLIC_COLUMNS, getCollectionArticlePage } from "./collection-page";
+export { ARTICLE_PUBLIC_COLUMNS } from "./collection-page";
 
-const ARTICLE_PUBLIC_COLUMNS =
-  "id, slug, type, kicker, title, subtitle, excerpt, cover_media_id, published_at, reading_time_min, created_by";
+export function getPublicArticleCoverUrl(storagePath: string): string {
+  const localPath = process.env.RAWABET_PREVIEW_LOCAL_COVERS === "1"
+    ? getBundledDemoCoverPath(storagePath)
+    : undefined;
+  return localPath ?? getMediaPublicUrl(storagePath);
+}
 
-interface RawPublicArticleRow {
+export interface RawPublicArticleRow {
   id: string;
   slug: string;
   type: EditorialArticleType;
@@ -25,7 +32,7 @@ interface RawPublicArticleRow {
   cover_media_id: string | null;
   published_at: string | null;
   reading_time_min: number;
-  created_by: string;
+  created_by?: string;
 }
 
 export interface PublicArticleSummary {
@@ -94,6 +101,7 @@ export interface PublicSiteSettings {
 export interface HybridFrontpageData {
   hero: PublicArticleSummary | null;
   triad: PublicArticleSummary[];
+  railArticles: PublicArticleSummary[];
   spotlightCollection: PublicCollectionSummary | null;
   spotlightInvestigation: PublicArticleSummary | null;
   stream: PublicArticleSummary[];
@@ -111,8 +119,9 @@ export interface PaginatedArticlesResult {
  * Hydrates lightweight article rows with cover media, safe public_authors bylines,
  * and optional primary topic (angles) in batched queries without touching content_json.
  */
-async function hydratePublicArticles(
-  rawRows: RawPublicArticleRow[]
+export async function hydratePublicArticles(
+  rawRows: RawPublicArticleRow[],
+  { verifyPublished = false }: { verifyPublished?: boolean } = {}
 ): Promise<PublicArticleSummary[]> {
   if (rawRows.length === 0) return [];
 
@@ -126,7 +135,7 @@ async function hydratePublicArticles(
     )
   );
 
-  const [mediaRes, authorsLinkRes, anglesLinkRes] = await Promise.all([
+  const [mediaRes, authorsLinkRes, anglesLinkRes, publishedRes] = await Promise.all([
     mediaIds.length > 0
       ? supabase
           .from("media")
@@ -142,7 +151,22 @@ async function hydratePublicArticles(
       .from("article_angles")
       .select("article_id, angles(id, name, slug, sort_order)")
       .in("article_id", articleIds),
+    verifyPublished
+      ? supabase
+          .from("articles")
+          .select("id, created_by")
+          .eq("status", "published")
+          .in("id", articleIds)
+      : null,
   ]);
+
+  if (publishedRes?.error) throw publishedRes.error;
+  const verifiedCreators = publishedRes
+    ? new Map(publishedRes.data.map((row) => [row.id, row.created_by]))
+    : null;
+  const visibleRows = verifiedCreators
+    ? rawRows.filter((row) => verifiedCreators.has(row.id))
+    : rawRows;
 
   const primaryAuthorIdByArticle = new Map<string, string>();
   for (const link of authorsLinkRes.data ?? []) {
@@ -153,9 +177,10 @@ async function hydratePublicArticles(
       primaryAuthorIdByArticle.set(link.article_id, link.user_id);
     }
   }
-  for (const row of rawRows) {
-    if (!primaryAuthorIdByArticle.has(row.id) && row.created_by) {
-      primaryAuthorIdByArticle.set(row.id, row.created_by);
+  for (const row of visibleRows) {
+    const creatorId = verifiedCreators?.get(row.id) ?? row.created_by;
+    if (!primaryAuthorIdByArticle.has(row.id) && creatorId) {
+      primaryAuthorIdByArticle.set(row.id, creatorId);
     }
   }
 
@@ -185,7 +210,7 @@ async function hydratePublicArticles(
     (mediaRes.data ?? []).map((m) => [
       m.id,
       {
-        url: getMediaPublicUrl(m.storage_path),
+        url: getPublicArticleCoverUrl(m.storage_path),
         alt: m.alt_text,
         focalX: Number.isFinite(m.focal_x) ? m.focal_x : 0.5,
         focalY: Number.isFinite(m.focal_y) ? m.focal_y : 0.5,
@@ -208,7 +233,7 @@ async function hydratePublicArticles(
     }
   }
 
-  return rawRows.map((row) => {
+  return visibleRows.map((row) => {
     const cover = row.cover_media_id ? mediaMap.get(row.cover_media_id) : null;
     const authorId = primaryAuthorIdByArticle.get(row.id);
     const author = authorId ? (publicAuthorMap.get(authorId) ?? null) : null;
@@ -325,6 +350,45 @@ export async function getPublicTopics(): Promise<PublicTopicItem[]> {
   return data ?? [];
 }
 
+/**
+ * Returns only topics (angles) that actually have >= 1 published article
+ * inside the specified journalistic section.
+ */
+export async function getActiveTopicsForSection(
+  type: JournalisticSectionType
+): Promise<PublicTopicItem[]> {
+  "use cache";
+  cacheLife("minutes");
+  cacheTag(CACHE_TAGS.articles, CACHE_TAGS.taxonomy, CACHE_TAGS.section(type));
+
+  const supabase = createPublicClient();
+  const { data: articleRows } = await supabase
+    .from("articles")
+    .select("id")
+    .eq("status", "published")
+    .eq("type", type);
+
+  const articleIds = (articleRows ?? []).map((r) => r.id);
+  if (articleIds.length === 0) return [];
+
+  const { data: links } = await supabase
+    .from("article_angles")
+    .select("angles(id, name, slug, sort_order)")
+    .in("article_id", articleIds);
+
+  const seen = new Map<string, PublicTopicItem>();
+  for (const row of links ?? []) {
+    const ang = row.angles as unknown as PublicTopicItem | null;
+    if (ang && ang.id && ang.name && ang.slug && !seen.has(ang.id)) {
+      seen.set(ang.id, ang);
+    }
+  }
+
+  return Array.from(seen.values()).sort(
+    (a, b) => a.sort_order - b.sort_order
+  );
+}
+
 export async function getPublicTopicBySlug(
   slug: string
 ): Promise<PublicTopicItem | null> {
@@ -405,6 +469,7 @@ export async function getHybridFrontpageData(): Promise<HybridFrontpageData> {
     return {
       hero: null,
       triad: [],
+      railArticles: [],
       spotlightCollection: null,
       spotlightInvestigation: null,
       stream: [],
@@ -440,6 +505,15 @@ export async function getHybridFrontpageData(): Promise<HybridFrontpageData> {
       triad.push(candidate);
       usedIds.add(candidate.id);
     }
+  }
+
+  // Build ordered deduplicated editorial rail: Hero -> Triad picks -> remaining chronological articles
+  const railIds = new Set<string>();
+  const railArticles: PublicArticleSummary[] = [];
+  for (const item of [hero, ...triad, ...chronologicalAll]) {
+    if (!item || railIds.has(item.id)) continue;
+    railIds.add(item.id);
+    railArticles.push(item);
   }
 
   // 3. Optional Curated Spotlight (Collection or Investigation without duplicating Hero)
@@ -509,6 +583,7 @@ export async function getHybridFrontpageData(): Promise<HybridFrontpageData> {
   return {
     hero,
     triad,
+    railArticles: railArticles.slice(0, 16),
     spotlightCollection,
     spotlightInvestigation,
     stream,
@@ -617,7 +692,9 @@ export async function getPublishedArticlesPage({
     query = query.in("id", Array.from(allowedArticleIds));
   }
 
-  const { data, count } = await query;
+  const { data, count, error } = await query;
+  // PostgREST reports an offset beyond the result set as an unsatisfiable range.
+  if (error && error.code !== "PGRST103") throw error;
   const totalCount = count ?? 0;
   const totalPages = Math.max(1, Math.ceil(totalCount / safeLimit));
   const items = await hydratePublicArticles(
@@ -700,30 +777,34 @@ export async function getPublishedCollections(): Promise<
   });
 }
 
-export async function getCollectionBySlug(slug: string): Promise<{
-  collection: PublicCollectionSummary;
-  articles: PublicArticleSummary[];
-} | null> {
+export async function getPublishedCollectionRecord(slug: string) {
   "use cache";
   cacheLife("minutes");
   cacheTag(CACHE_TAGS.collections, CACHE_TAGS.articles);
 
   const supabase = createPublicClient();
-  const { data: col } = await supabase
+  const { data, error } = await supabase
     .from("collections")
     .select("id, slug, title, intro, published_at, cover_media_id")
     .eq("slug", slug)
     .eq("status", "published")
     .maybeSingle();
 
+  if (error) throw error;
+  return data;
+}
+
+export async function getCollectionBySlug(slug: string, page: number) {
+  "use cache";
+  cacheLife("minutes");
+  cacheTag(CACHE_TAGS.collections, CACHE_TAGS.articles);
+
+  const col = await getPublishedCollectionRecord(slug);
   if (!col) return null;
 
-  const [linksRes, coverRes] = await Promise.all([
-    supabase
-      .from("collection_items")
-      .select("article_id, sort_order")
-      .eq("collection_id", col.id)
-      .order("sort_order", { ascending: true }),
+  const supabase = createPublicClient();
+  const [articlePage, coverRes] = await Promise.all([
+    getCollectionArticlePage(supabase, col.id, page),
     col.cover_media_id
       ? supabase
           .from("media")
@@ -733,24 +814,9 @@ export async function getCollectionBySlug(slug: string): Promise<{
       : Promise.resolve({ data: null, error: null }),
   ]);
 
-  const orderedIds = (linksRes.data ?? []).map((l) => l.article_id);
-  let orderedArticles: PublicArticleSummary[] = [];
+  if (coverRes.error) throw coverRes.error;
 
-  if (orderedIds.length > 0) {
-    const { data: articleRows } = await supabase
-      .from("articles")
-      .select(ARTICLE_PUBLIC_COLUMNS)
-      .eq("status", "published")
-      .in("id", orderedIds);
-
-    const byId = new Map(
-      ((articleRows ?? []) as RawPublicArticleRow[]).map((r) => [r.id, r])
-    );
-    const orderedRaw = orderedIds
-      .map((id) => byId.get(id))
-      .filter((r): r is RawPublicArticleRow => Boolean(r));
-    orderedArticles = await hydratePublicArticles(orderedRaw);
-  }
+  const { rows, offset, page: currentPage, totalCount, totalPages } = articlePage;
 
   return {
     collection: {
@@ -759,13 +825,14 @@ export async function getCollectionBySlug(slug: string): Promise<{
       title: col.title,
       intro: col.intro,
       publishedAt: col.published_at,
-      itemCount: orderedArticles.length,
+      itemCount: totalCount,
       coverImageUrl: coverRes.data
         ? getMediaPublicUrl(coverRes.data.storage_path)
         : null,
       coverAltText: coverRes.data?.alt_text || col.title,
     },
-    articles: orderedArticles,
+    articles: await hydratePublicArticles(rows),
+    pagination: { page: currentPage, totalPages, offset },
   };
 }
 
@@ -895,28 +962,16 @@ export async function searchPublicArticles({
     }
   );
 
-  if (error || !rpcRows || rpcRows.length === 0) {
+  if (error) throw error;
+  if (!rpcRows || rpcRows.length === 0) {
     return { items: [], totalCount: 0, page: safePage, totalPages: 1 };
   }
 
   const totalCount = Number(rpcRows[0]?.total_count ?? 0);
   const totalPages = Math.max(1, Math.ceil(totalCount / safeLimit));
-  const ids = rpcRows.map((r) => r.id);
-
-  const { data: rawArticles } = await supabase
-    .from("articles")
-    .select(ARTICLE_PUBLIC_COLUMNS)
-    .eq("status", "published")
-    .in("id", ids);
-
-  const rawById = new Map(
-    ((rawArticles ?? []) as RawPublicArticleRow[]).map((r) => [r.id, r])
-  );
-  const orderedRaw = ids
-    .map((id) => rawById.get(id))
-    .filter((r): r is RawPublicArticleRow => Boolean(r));
-
-  const items = await hydratePublicArticles(orderedRaw);
+  // The RPC already returns the card fields in ranked order. Confirm visibility
+  // and fetch creator fallbacks alongside the other card details.
+  const items = await hydratePublicArticles(rpcRows, { verifyPublished: true });
 
   return {
     items,

@@ -7,7 +7,8 @@ import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
 import { Modal } from "@/components/ui/Modal";
 import { StateNotice } from "@/components/ui/StateNotice";
-import { getMediaPublicUrl, type MediaAssetRow } from "@/lib/editorial/types";
+import { getMediaPublicUrl } from "@/lib/editorial/media-url";
+import type { MediaAssetRow } from "@/lib/editorial/types";
 import { MediaUploadForm } from "./media/MediaUploadForm";
 
 export interface SelectedMediaPayload {

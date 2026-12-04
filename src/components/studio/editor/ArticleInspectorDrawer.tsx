@@ -25,10 +25,10 @@ import { Input } from "@/components/ui/Input";
 import { Select } from "@/components/ui/Select";
 import { Textarea } from "@/components/ui/Textarea";
 import { generateEditorialSlug } from "@/lib/editorial/helpers";
+import { getMediaPublicUrl } from "@/lib/editorial/media-url";
 import type { PublishChecklistResult } from "@/lib/editorial/publish-gate";
 import {
   AUTHOR_ROLE_LABELS,
-  getMediaPublicUrl,
   SOURCE_KIND_LABELS,
   type ArticleRevisionItem,
   type ArticleSeoMeta,

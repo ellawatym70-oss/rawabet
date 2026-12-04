@@ -16,13 +16,19 @@ export interface TipTapNodeLike {
   content?: TipTapNodeLike[];
 }
 
-export interface MediaValidationInput {
+interface MediaFileInput {
   mimeType: string;
   sizeBytes: number;
-  altText: string;
 }
 
-export type MediaValidationResult =
+interface MediaValidationInput extends MediaFileInput {
+  altText?: string;
+  caption?: string;
+  credit?: string;
+  license?: string;
+}
+
+type MediaFileResult =
   | { valid: true; mimeType: AllowedMediaMime }
   | {
       valid: false;
@@ -30,10 +36,22 @@ export type MediaValidationResult =
         | "VIDEO_NOT_ALLOWED"
         | "UNSUPPORTED_MIME"
         | "EMPTY_FILE"
-        | "FILE_TOO_LARGE"
-        | "MISSING_ALT_TEXT";
+        | "FILE_TOO_LARGE";
       error: string;
     };
+
+export type MediaValidationResult = MediaFileResult | {
+  valid: false;
+  code: "MISSING_ALT_TEXT" | "MISSING_CAPTION" | "MISSING_CREDIT" | "MISSING_LICENSE";
+  error: string;
+};
+
+const requiredMediaFields = [
+  { field: "altText", code: "MISSING_ALT_TEXT", error: "أضف الوصف البديل للصورة." },
+  { field: "caption", code: "MISSING_CAPTION", error: "أضف تعليقاً أسفل الصورة." },
+  { field: "credit", code: "MISSING_CREDIT", error: "أضف اسم المصوّر أو مصدر الصورة." },
+  { field: "license", code: "MISSING_LICENSE", error: "حدّد ترخيص استخدام الصورة." },
+] as const;
 
 function pushNonEmptyString(target: string[], value: unknown): void {
   if (typeof value === "string") {
@@ -135,6 +153,11 @@ function collectTipTapText(node: TipTapNodeLike | null | undefined, parts: strin
         pushNonEmptyString(parts, attrs.title);
       }
       break;
+    case "glossaryTerm":
+      if (attrs) {
+        pushNonEmptyString(parts, attrs.term);
+      }
+      break;
     default:
       break;
   }
@@ -216,12 +239,10 @@ export function generateEditorialSlug(title: string): string {
 }
 
 /**
- * Validates media upload metadata strictly (image-only <= 5MB, mandatory altText).
+ * Validates the image type and the file size before decoding the preview.
  * Explicitly blocks video files in favor of zero-egress YouTube embeds.
  */
-export function validateMediaUpload(
-  input: MediaValidationInput
-): MediaValidationResult {
+export function validateMediaFile(input: MediaFileInput): MediaFileResult {
   const normalizedMime =
     (typeof input.mimeType === "string" ? input.mimeType : "")
       .split(";")[0]
@@ -268,18 +289,24 @@ export function validateMediaUpload(
     };
   }
 
-  if (typeof input.altText !== "string" || input.altText.trim().length === 0) {
-    return {
-      valid: false,
-      code: "MISSING_ALT_TEXT",
-      error: "الوصف البديل (Alt Text) إلزامي قبل حفظ الصورة.",
-    };
-  }
-
   return {
     valid: true,
     mimeType: normalizedMime as AllowedMediaMime,
   };
+}
+
+export function validateMediaUpload(input: MediaValidationInput): MediaValidationResult {
+  const fileResult = validateMediaFile(input);
+  if (!fileResult.valid) return fileResult;
+
+  for (const { field, code, error } of requiredMediaFields) {
+    const value = input[field];
+    if (typeof value !== "string" || !value.trim()) {
+      return { valid: false, code, error };
+    }
+  }
+
+  return fileResult;
 }
 
 /**
