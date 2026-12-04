@@ -243,7 +243,7 @@ export function EditorialFeedLayout({
           ) : (
             <div
               data-editorial-feed
-              className="divide-y divide-border-hairline border-t-2 border-[var(--border-strong)]"
+              className="divide-y divide-border-hairline lg:border-t-2 lg:border-[var(--border-strong)]"
             >
               {feedArticles.map((article, idx) => {
                 const articleHref = `/articles/${encodeURIComponent(article.slug)}`;
@@ -257,7 +257,7 @@ export function EditorialFeedLayout({
                     <article
                       key={article.id}
                       data-feed-card="lead"
-                      className="space-y-5 py-6 md:py-7"
+                      className="space-y-5 pb-[var(--space-6)] md:pb-7 lg:pt-7"
                     >
                       <FeedHeaderSignals article={article} />
 
