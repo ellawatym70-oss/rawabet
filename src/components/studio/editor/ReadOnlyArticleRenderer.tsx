@@ -66,6 +66,8 @@ function renderMarks(
       node = <strong key={`${keyPrefix}-b-${i}`}>{node}</strong>;
     } else if (mark.type === "italic") {
       node = <em key={`${keyPrefix}-i-${i}`}>{node}</em>;
+    } else if (mark.type === "underline") {
+      node = <span key={`${keyPrefix}-u-${i}`} className="underline">{node}</span>;
     } else if (mark.type === "link" && typeof mark.attrs?.href === "string") {
       node = (
         <a

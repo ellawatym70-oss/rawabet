@@ -5,7 +5,6 @@ import { NodeSelection } from "@tiptap/pm/state";
 import { EditorContent, useEditor } from "@tiptap/react";
 import {
   BarChart2,
-  Bold,
   BookMarked,
   BookOpen,
   BookOpenCheck,
@@ -14,17 +13,13 @@ import {
   Heading2,
   Heading3,
   Image as ImageIcon,
-  Italic,
   LineChart,
-  Link2,
   List,
   ListOrdered,
   MessageSquareQuote,
   Minus,
   Quote,
-  Redo2,
   SeparatorHorizontal,
-  Undo2,
   Video,
 } from "lucide-react";
 import type { EditorialArticleType } from "@/components/ui/Badge";
@@ -38,6 +33,7 @@ import {
   YouTubeInsertModal,
 } from "./BlockInsertModals";
 import { buildEditorialExtensions } from "./extensions";
+import { EditorFormattingTools } from "./EditorFormattingTools";
 import {
   CalloutBoxInsertModal,
   ChapterBreakInsertModal,
@@ -367,6 +363,18 @@ export function TipTapCanvas({
     run: blockCatalog[id].run,
   }));
 
+  function openGlossaryEditor() {
+    const selected =
+      editor && !editor.state.selection.empty
+        ? editor.state.doc.textBetween(
+            editor.state.selection.from,
+            editor.state.selection.to,
+            " "
+          )
+        : "";
+    setGlossaryModalState({ open: true, initialTerm: selected.trim() });
+  }
+
   const formattingCommands: SlashCommandItem[] = [
     {
       id: "h2",
@@ -408,17 +416,7 @@ export function TipTapCanvas({
       label: "شرح مصطلح (Glossary)",
       keywords: "مصطلح تعريف قاموس glossary",
       Icon: BookOpen,
-      run: () => {
-        const selected =
-          editor && !editor.state.selection.empty
-            ? editor.state.doc.textBetween(
-                editor.state.selection.from,
-                editor.state.selection.to,
-                " "
-              )
-            : "";
-        setGlossaryModalState({ open: true, initialTerm: selected.trim() });
-      },
+      run: openGlossaryEditor,
     },
   ];
 
@@ -485,233 +483,55 @@ export function TipTapCanvas({
 
   return (
     <div className="space-y-4">
-      {/* Type-Adaptive Toolbar */}
       {editable ? (
-        <div className="space-y-2 rounded-[var(--radius-callout)] border border-border-hairline bg-surface-elevated p-2">
-          <div
-            role="toolbar"
-            aria-label="أدوات تنسيق النص وإدراج الكتل"
-            className="flex flex-wrap items-center gap-1"
-          >
-            <Button
-              type="button"
-              variant={editor.isActive("bold") ? "primary" : "ghost"}
-              size="compact"
-              aria-pressed={editor.isActive("bold")}
-              aria-label="نص عريض"
-              onClick={() => editor.chain().focus().toggleBold().run()}
-              icon={<Bold size={15} strokeWidth={1.75} aria-hidden="true" />}
-            />
-
-            <Button
-              type="button"
-              variant={editor.isActive("italic") ? "primary" : "ghost"}
-              size="compact"
-              aria-pressed={editor.isActive("italic")}
-              aria-label="نص مائل"
-              onClick={() => editor.chain().focus().toggleItalic().run()}
-              icon={<Italic size={15} strokeWidth={1.75} aria-hidden="true" />}
-            />
-
-            <Button
-              type="button"
-              variant={editor.isActive("link") ? "primary" : "ghost"}
-              size="compact"
-              aria-pressed={editor.isActive("link")}
-              aria-label="إضافة أو تعديل رابط"
-              onClick={() => {
-                const currentHref = String(
-                  editor.getAttributes("link").href ?? ""
-                );
-                setLinkModalState({ open: true, initialUrl: currentHref });
-              }}
-              icon={<Link2 size={15} strokeWidth={1.75} aria-hidden="true" />}
-            />
-
-            <Button
-              type="button"
-              variant={editor.isActive("glossaryTerm") ? "primary" : "ghost"}
-              size="compact"
-              aria-label="إدراج شرح مصطلح"
-              onClick={() => {
-                const selected = !editor.state.selection.empty
-                  ? editor.state.doc.textBetween(
-                      editor.state.selection.from,
-                      editor.state.selection.to,
-                      " "
-                    )
-                  : "";
-                setGlossaryModalState({ open: true, initialTerm: selected.trim() });
-              }}
-              icon={<BookOpen size={15} strokeWidth={1.75} aria-hidden="true" />}
-            />
-
-            <span
-              aria-hidden="true"
-              className="mx-1 h-5 w-px bg-border-hairline"
-            />
-
-            <Button
-              type="button"
-              variant={
-                editor.isActive("heading", { level: 2 }) ? "primary" : "ghost"
-              }
-              size="compact"
-              aria-pressed={editor.isActive("heading", { level: 2 })}
-              aria-label="عنوان رئيسي H2"
-              onClick={() =>
-                editor.chain().focus().toggleHeading({ level: 2 }).run()
-              }
-              icon={<Heading2 size={15} strokeWidth={1.75} aria-hidden="true" />}
-            />
-
-            <Button
-              type="button"
-              variant={
-                editor.isActive("heading", { level: 3 }) ? "primary" : "ghost"
-              }
-              size="compact"
-              aria-pressed={editor.isActive("heading", { level: 3 })}
-              aria-label="عنوان فرعي H3"
-              onClick={() =>
-                editor.chain().focus().toggleHeading({ level: 3 }).run()
-              }
-              icon={<Heading3 size={15} strokeWidth={1.75} aria-hidden="true" />}
-            />
-
-            <Button
-              type="button"
-              variant={editor.isActive("blockquote") ? "primary" : "ghost"}
-              size="compact"
-              aria-pressed={editor.isActive("blockquote")}
-              aria-label="اقتباس بارز"
-              onClick={() => editor.chain().focus().toggleBlockquote().run()}
-              icon={<Quote size={15} strokeWidth={1.75} aria-hidden="true" />}
-            />
-
-            <Button
-              type="button"
-              variant={editor.isActive("bulletList") ? "primary" : "ghost"}
-              size="compact"
-              aria-pressed={editor.isActive("bulletList")}
-              aria-label="قائمة نقطية"
-              onClick={() => editor.chain().focus().toggleBulletList().run()}
-              icon={<List size={15} strokeWidth={1.75} aria-hidden="true" />}
-            />
-
-            <Button
-              type="button"
-              variant={editor.isActive("orderedList") ? "primary" : "ghost"}
-              size="compact"
-              aria-pressed={editor.isActive("orderedList")}
-              aria-label="قائمة مرقمة"
-              onClick={() => editor.chain().focus().toggleOrderedList().run()}
-              icon={
-                <ListOrdered size={15} strokeWidth={1.75} aria-hidden="true" />
-              }
-            />
-
-            <span
-              aria-hidden="true"
-              className="mx-1 h-5 w-px bg-border-hairline"
-            />
-
-            {/* Prioritized Section-Specific Blocks */}
+        <section aria-label="أدوات الكتابة" className="rounded-[var(--radius-container)] border border-border-hairline bg-surface-elevated">
+          <EditorFormattingTools
+            editor={editor}
+            onLink={() => setLinkModalState({ open: true, initialUrl: String(editor.getAttributes("link").href ?? "") })}
+            onGlossary={openGlossaryEditor}
+          />
+          <div role="group" aria-label="إدراج الكتل" className="flex flex-wrap items-center gap-[var(--space-1)] rounded-b-[var(--radius-container)] border-t border-border-hairline bg-surface-subtle px-[var(--space-3)] py-[var(--space-2)]">
+            <span aria-hidden="true" className="me-[var(--space-2)] text-[length:var(--text-caption)] font-medium text-ink-secondary">إدراج</span>
             {priorityIds.map((blockId) => {
-              const def = blockCatalog[blockId];
-              const Icon = def.Icon;
+              const { label, Icon, run } = blockCatalog[blockId];
               return (
-                <Button
-                  key={blockId}
-                  type="button"
-                  variant="ghost"
-                  size="compact"
-                  onClick={def.run}
-                  icon={<Icon size={15} strokeWidth={1.5} aria-hidden="true" />}
-                >
-                  {def.label}
+                <Button key={blockId} type="button" variant="ghost" size="studio" onClick={run}
+                  className="min-h-[var(--control-height-public)] px-[var(--space-2)] lg:min-h-[var(--control-height-studio)]"
+                  icon={<Icon size={15} aria-hidden="true" />}>
+                  {label}
                 </Button>
               );
             })}
-
-            <Button
-              type="button"
-              variant={showAllBlocksRow ? "secondary" : "ghost"}
-              size="compact"
-              aria-expanded={showAllBlocksRow}
-              onClick={() => setShowAllBlocksRow((p) => !p)}
-              icon={
-                <ChevronDown size={14} strokeWidth={1.5} aria-hidden="true" />
-              }
-            >
-              كتل إضافية
-            </Button>
-
-            <span
-              aria-hidden="true"
-              className="mx-1 h-5 w-px bg-border-hairline"
-            />
-
-            <Button
-              type="button"
-              variant="ghost"
-              size="compact"
-              aria-label="تراجع"
-              disabled={!editor.can().undo()}
-              onClick={() => editor.chain().focus().undo().run()}
-              icon={
-                <Undo2
-                  size={15}
-                  strokeWidth={1.5}
-                  className="rtl:-scale-x-100"
-                  aria-hidden="true"
-                />
-              }
-            />
-
-            <Button
-              type="button"
-              variant="ghost"
-              size="compact"
-              aria-label="إعادة"
-              disabled={!editor.can().redo()}
-              onClick={() => editor.chain().focus().redo().run()}
-              icon={
-                <Redo2
-                  size={15}
-                  strokeWidth={1.5}
-                  className="rtl:-scale-x-100"
-                  aria-hidden="true"
-                />
-              }
-            />
+            {secondaryIds.length > 0 ? (
+              <Button type="button" variant={showAllBlocksRow ? "secondary" : "ghost"} size="studio"
+                className="min-h-[var(--control-height-public)] px-[var(--space-2)] lg:min-h-[var(--control-height-studio)]"
+                aria-expanded={showAllBlocksRow} aria-controls="studio-extra-blocks"
+                onClick={() => setShowAllBlocksRow((previous) => !previous)}
+                icon={<ChevronDown size={15} aria-hidden="true" />}>
+                كتل إضافية
+              </Button>
+            ) : null}
           </div>
-
           {showAllBlocksRow ? (
-            <div className="flex flex-wrap items-center gap-1 border-t border-border-hairline pt-2">
+            <div id="studio-extra-blocks" role="group" aria-label="الكتل الإضافية"
+              className="flex flex-wrap items-center gap-[var(--space-1)] border-t border-border-hairline px-[var(--space-3)] py-[var(--space-2)]">
               {secondaryIds.map((blockId) => {
-                const def = blockCatalog[blockId];
-                const Icon = def.Icon;
+                const { label, Icon, run } = blockCatalog[blockId];
                 return (
-                  <Button
-                    key={blockId}
-                    type="button"
-                    variant="ghost"
-                    size="compact"
-                    onClick={def.run}
-                    icon={<Icon size={14} strokeWidth={1.5} aria-hidden="true" />}
-                  >
-                    {def.label}
+                  <Button key={blockId} type="button" variant="ghost" size="studio" onClick={run}
+                    className="min-h-[var(--control-height-public)] px-[var(--space-2)] lg:min-h-[var(--control-height-studio)]"
+                    icon={<Icon size={15} aria-hidden="true" />}>
+                    {label}
                   </Button>
                 );
               })}
             </div>
           ) : null}
-        </div>
+        </section>
       ) : null}
 
       {/* Writing Canvas */}
-      <div className="rounded-[var(--radius-container)] border border-border-hairline bg-surface-elevated p-5 md:p-8">
+      <div className="rounded-[var(--radius-container)] border border-border-hairline bg-surface-elevated p-[var(--space-4)] sm:p-[var(--space-8)]">
         <EditorContent editor={editor} />
       </div>
 

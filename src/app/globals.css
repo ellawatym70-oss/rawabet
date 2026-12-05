@@ -225,6 +225,7 @@ html[data-reader-scale="xlarge"] .rawabet-read-prose {
 }
 
 html[data-zen-mode="true"] header,
+html[data-zen-mode="true"] .rawabet-history-controls,
 html[data-zen-mode="true"] footer {
   display: none !important;
 }

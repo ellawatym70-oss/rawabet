@@ -4,6 +4,7 @@ import { once } from "node:events";
 import { createServer } from "node:http";
 import { setTimeout as delay } from "node:timers/promises";
 import { verifyPublicIndexing } from "./verify-public-indexing.mjs";
+import { createPublicationFixture, verifyPublicationLifecycle } from "./verify-publication-lifecycle.mjs";
 
 const host = "127.0.0.1";
 const collection = {
@@ -57,11 +58,13 @@ const historicalSlugs = new Map([
 const searchTopic = { id: "fixture-topic", name: "عادات الشاشة", slug: "screen-habits", sort_order: 1 };
 let includeDynamicContent = true;
 let healthCheckAvailable = true;
+const publication = createPublicationFixture();
 
 const fixture = createServer(async (request, response) => {
   const url = new URL(request.url, "http://fixture.test");
   const filters = url.searchParams;
   const table = url.pathname.split("/").at(-1);
+  if (await publication.handle(request, response, url)) return;
   if (table === "axes" && !healthCheckAvailable) {
     response.writeHead(503, { "Content-Type": "application/json" });
     response.end(JSON.stringify({ message: "Local health fixture temporarily unavailable" }));
@@ -77,8 +80,9 @@ const fixture = createServer(async (request, response) => {
     for await (const chunk of request) body += chunk;
     const { search_query, filter_type, filter_axis_slug, filter_angle_slug, page_limit, page_offset } = JSON.parse(body);
     // Supply known ranked results for this request. SQL normalization and ranking are verified separately.
-    const matches = search_query === "الشَّاشات" && filter_type === "article" &&
+    const staticMatches = search_query === "الشَّاشات" && filter_type === "article" &&
       filter_axis_slug === null && filter_angle_slug === searchTopic.slug ? published : [];
+    const matches = publication.searchResults(search_query) ?? staticMatches;
     const page = matches.slice(page_offset, page_offset + page_limit).map((article) => {
       const row = { ...article, total_count: matches.length };
       delete row.content_json;
@@ -90,7 +94,9 @@ const fixture = createServer(async (request, response) => {
   }
   let rows = [];
   if (table === "articles") {
-    const source = includeDynamicContent ? [...published, ...readerArticles] : published;
+    const source = [...published, ...(includeDynamicContent ? readerArticles : [])];
+    const lifecycleArticle = publication.publishedArticle();
+    if (lifecycleArticle) source.splice(1, 0, lifecycleArticle);
     const ids = filters.get("id")?.match(/^in\.\((.*)\)$/)?.[1].split(",");
     rows = source.filter((article) =>
       (!filters.has("slug") || filters.get("slug") === `eq.${article.slug}`) &&
@@ -99,7 +105,7 @@ const fixture = createServer(async (request, response) => {
       filters.get("id") !== `neq.${article.id}`);
   } else if (table === "article_slug_redirects") {
     const oldSlug = filters.get("old_slug")?.replace(/^eq\./, "");
-    const target = historicalSlugs.get(oldSlug);
+    const target = historicalSlugs.get(oldSlug) ?? publication.historicalTarget(oldSlug);
     if (target?.status === "published") rows = [{ old_slug: oldSlug, articles: { slug: target.slug, status: target.status } }];
   } else if (table === "angles") {
     rows = [searchTopic];
@@ -273,6 +279,7 @@ try {
   await verifyNavigation(["/sections/stories", "/sections/interviews"], ["/sections/data-reports", "/collections"]);
   console.log("Verified Arabic filtered search, historical article URLs, and populated navigation.");
   await verifyPublicIndexing(origin, [published[0], ...readerArticles], articles.at(-1).slug);
+  await verifyPublicationLifecycle(origin, publication);
 
   const stopped = once(app, "exit");
   app.kill();
