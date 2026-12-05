@@ -331,6 +331,8 @@ export type Database = {
           title: string
           type: Database["public"]["Enums"]["article_type"]
           type_data: Json
+          trashed_at: string | null
+          trashed_from_status: Database["public"]["Enums"]["article_status"] | null
           updated_at: string
           version: number
         }
@@ -358,6 +360,8 @@ export type Database = {
           title: string
           type?: Database["public"]["Enums"]["article_type"]
           type_data?: Json
+          trashed_at?: string | null
+          trashed_from_status?: Database["public"]["Enums"]["article_status"] | null
           updated_at?: string
           version?: number
         }
@@ -385,6 +389,8 @@ export type Database = {
           title?: string
           type?: Database["public"]["Enums"]["article_type"]
           type_data?: Json
+          trashed_at?: string | null
+          trashed_from_status?: Database["public"]["Enums"]["article_status"] | null
           updated_at?: string
           version?: number
         }
@@ -973,6 +979,22 @@ export type Database = {
       }
     }
     Functions: {
+      article_trash_has_media: {
+        Args: { media_ids: string[] }
+        Returns: boolean
+      }
+      list_article_trash: {
+        Args: { page_offset: number }
+        Returns: { id: string; title: string; trashed_at: string; expires_at: string }[]
+      }
+      move_articles_to_trash: {
+        Args: { article_ids: string[] }
+        Returns: { article_slug: string }[]
+      }
+      restore_trashed_article: {
+        Args: { article_id: string }
+        Returns: boolean
+      }
       consume_request_budget: {
         Args: { request_scope: string; client_digest: string }
         Returns: number

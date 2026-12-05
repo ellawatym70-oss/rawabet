@@ -2,7 +2,7 @@
 
 import { useRefreshBrowserData } from "@/components/ui/BrowserData";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
@@ -218,7 +218,7 @@ export function ArticleEditorWorkspace({
     status === "draft" || status === "pitch" || status === "changes_requested";
 
   // Draft fields state
-  const [draft, setDraft] = useState<DraftSnapshot>({
+  const serverDraft = useMemo<DraftSnapshot>(() => ({
     type: initialArticle.type,
     kicker: initialArticle.kicker ?? "",
     title: initialArticle.title,
@@ -233,7 +233,8 @@ export function ArticleEditorWorkspace({
     angleIds: initialArticle.angleIds,
     tags: initialArticle.tags,
     sources: initialArticle.sources,
-  });
+  }), [initialArticle]);
+  const [draft, setDraft] = useState<DraftSnapshot>(serverDraft);
 
   const [readingTimeMin, setReadingTimeMin] = useState<number>(
     initialArticle.reading_time_min
@@ -271,11 +272,16 @@ export function ArticleEditorWorkspace({
     if (!effectiveEditable || typeof window === "undefined") return;
     const key = getBackupStorageKey(mode === "edit" ? initialArticle.id : null);
     const timer = window.setTimeout(() => {
+      if (isDirtyRef.current) return;
       try {
         const raw = window.localStorage.getItem(key);
         if (!raw) return;
         const parsed = JSON.parse(raw) as StoredLocalBackup;
-        if (classifyDraftRecovery(parsed, mode === "create" ? null : initialArticle.version) !== "invalid") {
+        const recovery = classifyDraftRecovery(parsed, mode === "create" ? null : initialArticle.version, serverDraft);
+        if (recovery === "unchanged") {
+          window.localStorage.removeItem(key);
+          setPendingRecovery(null);
+        } else if (recovery !== "invalid") {
           setPendingRecovery(parsed);
         }
       } catch {
@@ -284,7 +290,7 @@ export function ArticleEditorWorkspace({
     }, 0);
 
     return () => window.clearTimeout(timer);
-  }, [effectiveEditable, initialArticle.id, initialArticle.version, mode]);
+  }, [effectiveEditable, initialArticle.id, initialArticle.version, mode, serverDraft]);
 
   const writeLocalBackup = useCallback(
     (snapshot: DraftSnapshot, currentId: string | null, currentVer: number) => {
@@ -308,7 +314,6 @@ export function ArticleEditorWorkspace({
     if (typeof window === "undefined") return;
     try {
       window.localStorage.removeItem(getBackupStorageKey(currentId));
-      window.localStorage.removeItem(getBackupStorageKey(null));
     } catch {
       // Ignore
     }
@@ -429,6 +434,7 @@ export function ArticleEditorWorkspace({
 
         isDirtyRef.current = hasPendingEdits;
         setSaveMessage(null);
+        clearLocalBackup(targetId);
 
         if (hasPendingEdits) {
           writeLocalBackup(syncedDraft, nextId, nextVersion);
@@ -437,7 +443,6 @@ export function ArticleEditorWorkspace({
           return true;
         }
 
-        clearLocalBackup(nextId);
         if (typeof res.readingTimeMin === "number") {
           setReadingTimeMin(res.readingTimeMin);
         }
@@ -560,7 +565,7 @@ export function ArticleEditorWorkspace({
       }
       clearLocalBackup(articleId);
       setDeleteModalOpen(false);
-      pushToast({ message: "تم حذف المادة بنجاح.", tone: "calm" });
+      pushToast({ message: "نُقلت المادة إلى سلة المهملات.", tone: "calm" });
       router.push("/studio/articles");
       refresh();
     } finally {
@@ -1773,8 +1778,8 @@ export function ArticleEditorWorkspace({
       <Modal
         open={deleteModalOpen}
         onOpenChange={setDeleteModalOpen}
-        title="تأكيد حذف المادة"
-        description="سيُحذف سجل المادة ومصادرها وملاحظاتها نهائياً ولا يمكن التراجع بعد التأكيد."
+        title="نقل المادة إلى سلة المهملات"
+        description="تختفي المادة من الموقع فورًا، ويمكن استعادتها كمسودة خلال 30 يومًا."
         size="sm"
         footer={
           <div className="flex justify-end gap-2">
@@ -1793,7 +1798,7 @@ export function ArticleEditorWorkspace({
               loading={deletingArticle}
               onClick={handleConfirmDeleteArticle}
             >
-              تأكيد الحذف النهائي
+              نقل إلى السلة
             </Button>
           </div>
         }

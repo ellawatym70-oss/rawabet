@@ -3,9 +3,9 @@
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import {
+  canAccessArticleTrash,
   canArchiveOrUnpublish,
   canCreateArticle,
-  canDeleteArticle,
   canEditArticle,
 } from "@/lib/auth/rbac";
 import { getCurrentEditorialUser } from "@/lib/auth/session";
@@ -712,65 +712,37 @@ export async function deleteArticleAction(rawArticleId: string): Promise<{
   ok: boolean;
   error?: string;
 }> {
-  const profile = await getCurrentEditorialUser();
-  if (!profile) {
-    return { ok: false, error: "انتهت الجلسة. يرجى تسجيل الدخول مجدداً." };
-  }
-
   const parsedId = z.uuid().safeParse(rawArticleId);
   if (!parsedId.success) {
     return { ok: false, error: "معرّف المادة غير صالح." };
   }
+  return bulkArticlesAction({ articleIds: [parsedId.data], operation: "delete" });
+}
 
-  const supabase = await createClient();
-  const { data: article } = await supabase
-    .from("articles")
-    .select("id, slug, status, created_by, title")
-    .eq("id", parsedId.data)
-    .maybeSingle();
-
-  if (!article) {
-    return { ok: false, error: "لم يُعثر على المادة المطلوبة." };
-  }
-
-  if (!canDeleteArticle(profile, article.created_by, article.status)) {
-    return {
-      ok: false,
-      error:
-        "لا تملك صلاحية حذف هذه المادة (يُسمح للكاتب بحذف أفكاره ومسوداته الخاصة فقط).",
-    };
-  }
-
-  const { error } = await supabase
-    .from("articles")
-    .delete()
-    .eq("id", article.id);
-
-  if (error) {
-    return { ok: false, error: "تعذّر حذف المادة. تأكد من الصلاحيات." };
-  }
-
-  await supabase.from("activity_log").insert({
-    actor_id: profile.id,
-    entity_type: "article",
-    entity_id: article.id,
-    action: "deleted",
-    from_status: article.status,
-    metadata: { title: article.title },
-  });
-
-  revalidateEditorialContent({
-    slug: article.slug,
-    affectsFrontpage: article.status === "published",
-    affectsArticlesList: true,
-  });
+function refreshTrashPaths() {
   revalidatePath("/studio");
   revalidatePath("/studio/articles");
+  revalidatePath("/studio/articles/trash");
+}
+
+export async function restoreTrashedArticleAction(rawArticleId: string): Promise<{ ok: boolean; error?: string }> {
+  const profile = await getCurrentEditorialUser();
+  if (!canAccessArticleTrash(profile)) return { ok: false, error: "لا تملك صلاحية استعادة المواد." };
+
+  const id = z.uuid().safeParse(rawArticleId);
+  if (!id.success) return { ok: false, error: "معرّف المادة غير صالح." };
+
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc("restore_trashed_article", { article_id: id.data });
+  if (error) return { ok: false, error: "تعذّرت استعادة المادة. أعد المحاولة." };
+  if (!data) return { ok: false, error: "المادة غير متاحة للاستعادة أو انتهت مهلتها." };
+
+  refreshTrashPaths();
   return { ok: true };
 }
 
 const bulkActionSchema = z.object({
-  articleIds: z.array(z.uuid()).min(1, "حدد مادة واحدة على الأقل."),
+  articleIds: z.array(z.uuid()).min(1, "حدد مادة واحدة على الأقل.").max(100),
   operation: z.enum(["archive", "delete"]),
 });
 
@@ -795,88 +767,46 @@ export async function bulkArticlesAction(
   }
 
   const uniqueIds = Array.from(new Set(parsed.data.articleIds));
+  if (parsed.data.operation === "delete") {
+    if (!canAccessArticleTrash(profile)) return { ok: false, error: "لا تملك صلاحية نقل المواد إلى سلة المهملات." };
+    const supabase = await createClient();
+    const { data, error } = await supabase.rpc("move_articles_to_trash", { article_ids: uniqueIds });
+    if (error?.code === "PGRST202") {
+      return { ok: false, error: "يتعذّر نقل المادة حتى يُطبّق ترحيل سلة المهملات في قاعدة البيانات." };
+    }
+    if (error || !data || data.length !== uniqueIds.length) {
+      return { ok: false, error: "تعذّر نقل المواد إلى سلة المهملات. تحقّق من حالتها وصلاحياتك." };
+    }
+    revalidateEditorialContent({ affectsFrontpage: true, affectsArticlesList: true });
+    for (const { article_slug } of data) revalidateEditorialContent({ slug: article_slug });
+    refreshTrashPaths();
+    return { ok: true, processedCount: data.length };
+  }
+
+  if (!canArchiveOrUnpublish(profile)) {
+    return { ok: false, error: "الأرشفة الجماعية متاحة لمدير النظام ورئيس التحرير فقط." };
+  }
+
   const supabase = await createClient();
-
   const { data: targets, error: fetchErr } = await supabase
-    .from("articles")
-    .select("id, slug, status, created_by, title")
-    .in("id", uniqueIds);
-
+    .from("articles").select("id, status").in("id", uniqueIds);
   if (fetchErr || !targets || targets.length === 0) {
     return { ok: false, error: "تعذّر قراءة المواد المحددة." };
   }
 
-  if (parsed.data.operation === "archive") {
-    if (!canArchiveOrUnpublish(profile)) {
-      return {
-        ok: false,
-        error: "الأرشفة الجماعية متاحة لمدير النظام ورئيس التحرير فقط.",
-      };
-    }
+  const { error: updErr } = await supabase.from("articles")
+    .update({ status: "archived", scheduled_at: null }).in("id", targets.map((target) => target.id));
+  if (updErr) return { ok: false, error: "تعذّر أرشفة المواد المحددة." };
 
-    const { error: updErr } = await supabase
-      .from("articles")
-      .update({ status: "archived", scheduled_at: null })
-      .in(
-        "id",
-        targets.map((t) => t.id)
-      );
-
-    if (updErr) {
-      return { ok: false, error: "تعذّر أرشفة المواد المحددة." };
-    }
-
-    await supabase.from("activity_log").insert(
-      targets.map((t) => ({
-        actor_id: profile.id,
-        entity_type: "article",
-        entity_id: t.id,
-        action: "archived",
-        from_status: t.status,
-        to_status: "archived",
-        metadata: { bulk: true },
-      }))
-    );
-
-    revalidateEditorialContent({ affectsFrontpage: true, affectsArticlesList: true });
-    revalidatePath("/studio");
-    revalidatePath("/studio/articles");
-    return { ok: true, processedCount: targets.length };
-  }
-
-  // Delete operation — verify permission per target strictly
-  const unauthorized = targets.find(
-    (t) => !canDeleteArticle(profile, t.created_by, t.status)
-  );
-  if (unauthorized) {
-    return {
-      ok: false,
-      error: `لا تملك صلاحية حذف «${unauthorized.title}» في حالتها الحالية.`,
-    };
-  }
-
-  const { error: delErr } = await supabase
-    .from("articles")
-    .delete()
-    .in(
-      "id",
-      targets.map((t) => t.id)
-    );
-
-  if (delErr) {
-    return { ok: false, error: "تعذّر حذف المواد المحددة." };
-  }
-
-  await supabase.from("activity_log").insert(
-    targets.map((t) => ({
-      actor_id: profile.id,
-      entity_type: "article",
-      entity_id: t.id,
-      action: "deleted",
-      from_status: t.status,
-      metadata: { bulk: true, title: t.title },
-    }))
-  );
+  await supabase.from("activity_log").insert(targets.map((target) => ({
+    actor_id: profile.id,
+    entity_type: "article",
+    entity_id: target.id,
+    action: "archived",
+    from_status: target.status,
+    to_status: "archived",
+    metadata: { bulk: true },
+  })));
 
   revalidateEditorialContent({ affectsFrontpage: true, affectsArticlesList: true });
   revalidatePath("/studio");

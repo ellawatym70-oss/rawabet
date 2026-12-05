@@ -52,6 +52,7 @@ export interface ArticlesListClientProps {
   canBulkArchive: boolean;
   hasDemoArticles: boolean;
   canCreate: boolean;
+  canAccessTrash: boolean;
   initialFilters: {
     q: string;
     status: string;
@@ -75,6 +76,7 @@ export function ArticlesListClient({
   rows,
   angles,
   canCreate,
+  canAccessTrash,
   canBulkArchive,
   hasDemoArticles,
   initialFilters,
@@ -276,7 +278,7 @@ export function ArticlesListClient({
       }
       setDeleteTarget(null);
       setSelectedIds((prev) => prev.filter((id) => id !== deleteTarget.id));
-      pushToast({ message: "تم حذف المادة بنجاح.", tone: "calm" });
+      pushToast({ message: "نُقلت المادة إلى سلة المهملات.", tone: "calm" });
       refresh();
     } finally {
       setDeletingSingle(false);
@@ -304,7 +306,7 @@ export function ArticlesListClient({
         message:
           bulkConfirmOp === "archive"
             ? `تمت أرشفة ${res.processedCount ?? 0} مواد.`
-            : `تم حذف ${res.processedCount ?? 0} مواد نهائياً.`,
+            : `نُقلت المواد المحددة إلى سلة المهملات (${res.processedCount ?? 0}).`,
         tone: "calm",
       });
       refresh();
@@ -334,6 +336,16 @@ export function ArticlesListClient({
           </p>
         </div>
 
+        <div className="flex flex-wrap items-center gap-[var(--space-2)]">
+        {canAccessTrash ? (
+          <Link
+            href="/studio/articles/trash"
+            className="inline-flex min-h-[var(--control-height-public)] items-center gap-[var(--space-2)] rounded-[var(--radius-control)] border border-border-control px-[var(--space-3)] text-[length:var(--text-meta)] font-medium text-ink-primary hover:bg-surface-subtle"
+          >
+            <Trash2 size={16} strokeWidth={1.75} aria-hidden="true" />
+            سلة المهملات
+          </Link>
+        ) : null}
         {canCreate ? (
           <Link
             href="/studio/articles/new"
@@ -343,6 +355,7 @@ export function ArticlesListClient({
             <span>مادة جديدة</span>
           </Link>
         ) : null}
+        </div>
       </div>
 
       {/* Filters Toolbar */}
@@ -590,8 +603,8 @@ export function ArticlesListClient({
         onOpenChange={(open) => {
           if (!open) setDeleteTarget(null);
         }}
-        title="تأكيد حذف المادة"
-        description="لا يمكن التراجع عن الحذف النهائي، وستُزال معه المراجعات والمصادر المرتبطة بالمادة."
+        title="نقل المادة إلى سلة المهملات"
+        description="تختفي المادة من الموقع فورًا، ويمكن استعادتها كمسودة خلال 30 يومًا."
         size="sm"
         footer={
           <div className="flex justify-end gap-2">
@@ -610,17 +623,16 @@ export function ArticlesListClient({
               loading={deletingSingle}
               onClick={handleConfirmSingleDelete}
             >
-              تأكيد الحذف
+              نقل إلى السلة
             </Button>
           </div>
         }
       >
         <p className="text-[length:var(--text-meta)] text-ink-primary">
-          هل تريد حذف المادة{" "}
+          المادة المختارة{" "}
           <strong>
             «<bdi>{deleteTarget?.title ?? ""}</bdi>»
-          </strong>{" "}
-          نهائياً؟
+          </strong>
         </p>
       </Modal>
 
@@ -633,12 +645,12 @@ export function ArticlesListClient({
         title={
           bulkConfirmOp === "archive"
             ? "تأكيد الأرشفة الجماعية"
-            : "تأكيد الحذف الجماعي"
+            : "نقل المواد إلى سلة المهملات"
         }
         description={
           bulkConfirmOp === "archive"
             ? "ستُحوّل جميع المواد المحددة إلى حالة «مؤرشف» وتُزال من العرض العام."
-            : "سيُحذف كل عنصر محدد نهائياً مع مصادره وسجل مراجعاته."
+            : "تختفي المواد المحددة من الموقع فورًا، ويمكن استعادتها كمسودات خلال 30 يومًا."
         }
         size="sm"
         footer={
@@ -658,7 +670,7 @@ export function ArticlesListClient({
               loading={runningBulk}
               onClick={handleConfirmBulk}
             >
-              {bulkConfirmOp === "archive" ? "أرشفة المحدد" : "حذف المحدد"}
+              {bulkConfirmOp === "archive" ? "أرشفة المحدد" : "نقل المحدد إلى السلة"}
             </Button>
           </div>
         }

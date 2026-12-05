@@ -233,9 +233,8 @@ export function TipTapCanvas({
   });
 
   useEffect(() => {
-    if (editor) {
-      editor.setEditable(editable);
-    }
+    // Changing editability is not an edit to the article document.
+    editor?.setEditable(editable, false);
   }, [editor, editable]);
 
   function clearSlashRangeAndRun(action: () => void) {

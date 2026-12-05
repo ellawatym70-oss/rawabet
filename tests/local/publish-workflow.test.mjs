@@ -34,6 +34,7 @@ let revalidations;
 let beforeSaveUpdate;
 let historicalRevision;
 let editorRole = "editor";
+let trashRpc;
 
 export async function getCurrentEditorialUser() {
   return { id: editorId, role: editorRole, full_name: "محرر الاختبار", is_active: true };
@@ -47,6 +48,10 @@ export function revalidateEditorialContent(options) {
 
 export async function createClient() {
   return {
+    rpc(name, args) {
+      assert.ok(trashRpc, `Unexpected RPC: ${name}`);
+      return trashRpc(name, args);
+    },
     from(table) {
       let patch;
       let inserted;
@@ -146,14 +151,61 @@ test("editorial publishing and concurrent draft saves", async (t) => {
   let transitionArticleStatusAction;
   let restoreArticleRevisionAction;
   let saveArticleDraftAction;
+  let deleteArticleAction;
+  let bulkArticlesAction;
+  let restoreTrashedArticleAction;
   let updateFrontpageSlotsAction;
   try {
     ({ transitionArticleStatusAction, restoreArticleRevisionAction } = await import(workflowUrl.href));
-    ({ saveArticleDraftAction } = await import(saveUrl.href));
+    ({ saveArticleDraftAction, deleteArticleAction, bulkArticlesAction, restoreTrashedArticleAction } = await import(saveUrl.href));
     ({ updateFrontpageSlotsAction } = await import(curatorUrl.href));
   } finally {
     hooks.deregister();
   }
+
+  await t.test("article deletion uses the trash RPC and invalidates public article and frontpage caches", async () => {
+    editorRole = "writer";
+    revalidations = [];
+    try {
+      trashRpc = (name, args) => {
+        assert.equal(name, "move_articles_to_trash");
+        assert.deepEqual(args, { article_ids: [articleId] });
+        return { data: [{ article_slug: "fixture-article" }], error: null };
+      };
+      assert.equal((await deleteArticleAction(articleId)).ok, true);
+      assert.deepEqual(revalidations, [{ affectsFrontpage: true, affectsArticlesList: true }, { slug: "fixture-article" }]);
+
+      revalidations = [];
+      trashRpc = (_name, args) => {
+        assert.deepEqual(args, { article_ids: [articleId] });
+        return { data: [], error: null };
+      };
+      const rejected = await bulkArticlesAction({ articleIds: [articleId, articleId], operation: "delete" });
+      assert.equal(rejected.ok, false);
+      assert.deepEqual(revalidations, []);
+    } finally {
+      editorRole = "editor";
+      trashRpc = undefined;
+    }
+  });
+
+  await t.test("restoring handles denied roles and honours the database expiry decision", async () => {
+    assert.equal((await restoreTrashedArticleAction(articleId)).ok, false);
+    editorRole = "editor_in_chief";
+    try {
+      for (const allowed of [false, true]) {
+        trashRpc = (name, args) => {
+          assert.equal(name, "restore_trashed_article");
+          assert.deepEqual(args, { article_id: articleId });
+          return { data: allowed, error: null };
+        };
+        assert.equal((await restoreTrashedArticleAction(articleId)).ok, allowed);
+      }
+    } finally {
+      editorRole = "editor";
+      trashRpc = undefined;
+    }
+  });
 
   await t.test("creates, publishes, and archives the first article in an empty studio", async () => {
     article = null;

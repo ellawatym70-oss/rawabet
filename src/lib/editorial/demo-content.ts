@@ -260,6 +260,10 @@ export async function purgeDemoContent(supabase: DemoClient, actorId: string): P
   const existingPaths = new Set<string>();
 
   if (demoMediaIds.length > 0) {
+    const retainedCovers = await supabase.rpc("article_trash_has_media", { media_ids: demoMediaIds });
+    if (retainedCovers.error) return { ok: false, error: "تعذّر فحص ارتباط صور المعاينة بالمواد المحذوفة." };
+    if (retainedCovers.data) return { ok: false, error: "إحدى صور المعاينة غلاف لمادة في سلة المهملات. استعد المادة وراجع غلافها قبل تنظيف المعاينة." };
+
     const references = await Promise.all([
       supabase.from("articles").select("id").eq("is_demo", false)
         .in("cover_media_id", demoMediaIds).limit(1),

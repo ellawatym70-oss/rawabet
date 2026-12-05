@@ -15,14 +15,26 @@ export function reconcileDraftSave<Draft extends { slug: string; sources: unknow
     hasPendingEdits: current !== submitted,
   };
 }
+
+function serializeDraft(value: unknown): string | undefined {
+  return JSON.stringify(value, (_key, entry: unknown) => {
+    if (!entry || typeof entry !== "object" || Array.isArray(entry)) return entry;
+    const fields = entry as Record<string, unknown>;
+    return Object.fromEntries(Object.keys(fields).sort().map((key) => [key, fields[key]]));
+  });
+}
+
 export function classifyDraftRecovery(
   value: unknown,
-  serverVersion: number | null
-): "invalid" | "restorable" | "version-mismatch" {
+  serverVersion: number | null,
+  serverDraft?: unknown
+): "invalid" | "unchanged" | "restorable" | "version-mismatch" {
   if (!value || typeof value !== "object" || !("draft" in value)) return "invalid";
   const { draft } = value;
   if (!draft || typeof draft !== "object" || !("title" in draft) ||
       typeof draft.title !== "string") return "invalid";
+
+  if (serverDraft && serializeDraft(draft) === serializeDraft(serverDraft)) return "unchanged";
 
   if (serverVersion === null || ("baseVersion" in value && value.baseVersion === serverVersion)) {
     return "restorable";

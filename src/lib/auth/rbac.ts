@@ -186,6 +186,11 @@ export function canDeleteArticle(
   return false;
 }
 
+export function canAccessArticleTrash(profile: EditorialProfile | null | undefined): boolean {
+  return canAccessStudio(profile) &&
+    (profile?.role === "admin" || profile?.role === "editor_in_chief" || profile?.role === "writer");
+}
+
 export function canManageDemoContent(
   profile: EditorialProfile | null | undefined
 ): boolean {

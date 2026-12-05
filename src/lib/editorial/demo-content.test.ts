@@ -37,6 +37,10 @@ function fixture() {
 
         if (failures.has(`${method}:${table}`)) return failed();
 
+        if (table === "article_trash_has_media" && method === "POST") {
+          return json(failures.has("trashed-cover-reference"));
+        }
+
         if (url.pathname === "/storage/v1/object/list/media") {
           if (failures.has("storage-list")) return failed();
           return json([...objects].filter((item) => item.startsWith("demo/")).map((item) => ({
@@ -108,6 +112,15 @@ function fixture() {
   });
   return { client, articles, collections, items, media, objects, failures };
 }
+
+test("demo cleanup keeps a cover referenced by a recoverable article", async () => {
+  const data = fixture();
+  data.failures.add("trashed-cover-reference");
+  const result = await purgeDemoContent(data.client, "editor-fixture");
+  assert.equal(result.ok, false);
+  assert.ok(data.media.some(({ storage_path }) => storage_path === knownCover));
+  assert.ok(data.objects.has(knownCover));
+});
 
 test("seeding completes a missing collection when all six articles already exist", async () => {
   const data = fixture();

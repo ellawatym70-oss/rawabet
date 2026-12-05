@@ -7,6 +7,7 @@ import type {
   EditorialArticleType,
 } from "@/components/ui/Badge";
 import {
+  canAccessArticleTrash,
   canArchiveOrUnpublish,
   canCreateArticle,
   canDeleteArticle,
@@ -167,6 +168,7 @@ export async function loadArticleList(profile: EditorialProfile, params: URLSear
   return {
     rows, angles,
     canCreate: canCreateArticle(profile),
+    canAccessTrash: canAccessArticleTrash(profile),
     canBulkArchive: canArchiveOrUnpublish(profile),
     hasDemoArticles: (demoCountRes.count ?? 0) > 0,
     initialFilters: { q, status: statusFilter, type: typeFilter, angle: selectedAngle?.slug ?? angleParam, demoOnly },
