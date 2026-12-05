@@ -217,7 +217,7 @@ export async function transitionArticleStatusAction(
     };
   }
 
-  let resolvedScheduledAt: string | null = existing.scheduled_at;
+  let resolvedScheduledAt: string | null = null;
   if (nextStatus === "scheduled") {
     if (!canPublishOrSchedule(profile)) {
       return {
@@ -235,8 +235,6 @@ export async function transitionArticleStatusAction(
       };
     }
     resolvedScheduledAt = new Date(parsedTime).toISOString();
-  } else if (nextStatus === "published") {
-    resolvedScheduledAt = null;
   }
 
   const axisIds = (axisLinks ?? []).map((a) => a.axis_id);

@@ -659,7 +659,10 @@ export function ArticleEditorWorkspace({
         latestVersionRef.current = res.version;
       }
       if (res.publishedAt !== undefined) setPublishedAt(res.publishedAt ?? null);
-      if (res.scheduledAt !== undefined) setScheduledAt(res.scheduledAt ?? null);
+      if (res.scheduledAt !== undefined) {
+        setScheduledAt(res.scheduledAt);
+        setScheduleDatetime(toLocalDatetimeInputValue(res.scheduledAt));
+      }
       if (res.revision) {
         const addedRev = res.revision;
         setRevisions((prev) => [addedRev, ...prev]);
@@ -1144,6 +1147,20 @@ export function ArticleEditorWorkspace({
                 نشر الآن
               </Button>
             </>
+          ) : null}
+
+          {status === "scheduled" &&
+          canTransitionArticle(profile, status, "draft", isAuthorOrCreator) ? (
+            <Button
+              type="button"
+              variant="ghost"
+              size="studio"
+              loading={workflowBusy}
+              disabled={Boolean(conflictState)}
+              onClick={() => handleTransition("draft")}
+            >
+              إلغاء الجدولة
+            </Button>
           ) : null}
 
           {status === "published" && canRecordPublicCorrection(profile) ? (

@@ -4,6 +4,7 @@ import test from "node:test";
 
 const workflowUrl = new URL("../../src/app/studio/articles/workflow-actions.ts", import.meta.url);
 const saveUrl = new URL("../../src/app/studio/articles/actions.ts", import.meta.url);
+const curatorUrl = new URL("../../src/app/studio/taxonomy/actions.ts", import.meta.url);
 const sourceRoot = new URL("../../src/", import.meta.url);
 const stubs = new Set([
   "next/cache",
@@ -15,7 +16,7 @@ const stubs = new Set([
 // Keep the real action, policy and checklist. Replace the database, session and cache.
 const hooks = registerHooks({
   resolve(specifier, context, nextResolve) {
-    if ([workflowUrl.href, saveUrl.href].includes(context.parentURL)) {
+    if ([workflowUrl.href, saveUrl.href, curatorUrl.href].includes(context.parentURL)) {
       if (stubs.has(specifier)) return nextResolve(import.meta.url, context);
       if (specifier.startsWith("@/")) {
         return nextResolve(new URL(specifier.slice(2) + ".ts", sourceRoot).href, context);
@@ -53,6 +54,10 @@ export async function createClient() {
       const query = {
         select() { return query; },
         order() { return query; },
+        in(key, values) {
+          filters.set(key, values);
+          return query;
+        },
         delete() {
           assert.ok(["article_authors", "article_angles", "article_tags"].includes(table), table);
           return query;
@@ -71,6 +76,12 @@ export async function createClient() {
           inserted = values;
           writes.push({ table, values });
           return query;
+        },
+        async upsert(values, options) {
+          assert.equal(table, "frontpage_slots");
+          assert.deepEqual(options, { onConflict: "slot_key" });
+          writes.push({ table, values });
+          return { error: null };
         },
         async single() {
           assert.equal(table, "articles");
@@ -109,6 +120,10 @@ export async function createClient() {
           return { data: { ...article }, error: null };
         },
         then(resolve) {
+          if (table === "articles") {
+            const data = filters.get("id")?.includes(article?.id) ? [{ id: article.id, status: article.status }] : [];
+            return Promise.resolve({ data, error: null }).then(resolve);
+          }
           assert.ok(["article_authors", "article_axes", "article_angles", "article_tags", "sources", "activity_log"].includes(table), table);
           return Promise.resolve({ data: [], error: null }).then(resolve);
         },
@@ -131,9 +146,11 @@ test("editorial publishing and concurrent draft saves", async (t) => {
   let transitionArticleStatusAction;
   let restoreArticleRevisionAction;
   let saveArticleDraftAction;
+  let updateFrontpageSlotsAction;
   try {
     ({ transitionArticleStatusAction, restoreArticleRevisionAction } = await import(workflowUrl.href));
     ({ saveArticleDraftAction } = await import(saveUrl.href));
+    ({ updateFrontpageSlotsAction } = await import(curatorUrl.href));
   } finally {
     hooks.deregister();
   }
@@ -229,8 +246,54 @@ test("editorial publishing and concurrent draft saves", async (t) => {
         table === "activity_log" && values.from_status === "draft" && values.to_status === nextStatus));
       assert.deepEqual(revalidations.map(({ slug }) => slug),
         nextStatus === "published" ? [article.slug] : []);
+
+      if (nextStatus === "scheduled") {
+        const cancelled = await transitionArticleStatusAction({
+          articleId, expectedVersion: accepted.version, nextStatus: "draft",
+        });
+        assert.equal(cancelled.ok, true, cancelled.error);
+        assert.equal(cancelled.status, "draft");
+        assert.equal(cancelled.scheduledAt, null, "Cancelling a schedule clears its saved time");
+        assert.equal(article.scheduled_at, null);
+        assert.equal(article.version, 4);
+        assert.ok(writes.some(({ table, values }) =>
+          table === "activity_log" && values.from_status === "scheduled" && values.to_status === "draft"));
+        assert.deepEqual(revalidations, []);
+      }
     });
   }
+
+  await t.test("the frontpage curator only promotes a published article and refreshes the public lists", async () => {
+    writes = [];
+    revalidations = [];
+    article = { id: articleId, status: "published" };
+    const hero = { slot_key: "hero", article_id: articleId, collection_id: null };
+
+    const forbidden = await updateFrontpageSlotsAction({ slots: [hero] });
+    assert.equal(forbidden.ok, false);
+    assert.deepEqual(writes, []);
+    assert.deepEqual(revalidations, []);
+
+    editorRole = "editor_in_chief";
+    try {
+      const duplicate = await updateFrontpageSlotsAction({ slots: [hero, { ...hero, slot_key: "triad_1" }] });
+      assert.equal(duplicate.ok, false);
+      article.status = "draft";
+      const draft = await updateFrontpageSlotsAction({ slots: [hero] });
+      assert.equal(draft.ok, false);
+      assert.deepEqual(writes, []);
+      assert.deepEqual(revalidations, []);
+
+      article.status = "published";
+      const published = await updateFrontpageSlotsAction({ slots: [hero] });
+      assert.equal(published.ok, true, published.error);
+      assert.deepEqual(writes[0], { table: "frontpage_slots", values: [{ ...hero, updated_by: editorId }] });
+      assert.ok(writes.some(({ table, values }) => table === "activity_log" && values.entity_type === "frontpage"));
+      assert.deepEqual(revalidations, [{ affectsFrontpage: true, affectsArticlesList: true, affectsCollections: true }]);
+    } finally {
+      editorRole = "editor";
+    }
+  });
 
   for (const alreadySaved of [true, false]) {
     await t.test(alreadySaved ? "saving from an older tab" : "a save races the version check", async () => {
