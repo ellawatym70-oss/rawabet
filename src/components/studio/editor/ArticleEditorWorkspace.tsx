@@ -933,7 +933,7 @@ export function ArticleEditorWorkspace({
   return (
     <div className="space-y-5">
       {/* Top Editorial Editor Bar */}
-      <div className="sticky top-[var(--nav-height)] z-20 flex flex-wrap items-center justify-between gap-3 rounded-[var(--radius-container)] border border-border-hairline bg-surface-elevated px-4 py-3">
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-[var(--radius-container)] border border-border-hairline bg-surface-elevated px-4 py-3">
         <div className="flex flex-wrap items-center gap-3">
           <Link
             href="/studio/articles"
