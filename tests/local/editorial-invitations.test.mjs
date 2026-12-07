@@ -19,6 +19,7 @@ let otpValid = true;
 
 export function getCurrentEditorialUser() { return profile; }
 export function isFirebaseEnrollmentEnabled() { return false; }
+export function allowsLegacyEditorialLogin() { return true; }
 export function getFirebaseEditorialAccounts() { return null; }
 export function getFirebaseEditorialIssuer() { return null; }
 export function getPublicSiteUrl() { return new URL("https://rawabet.example.test"); }

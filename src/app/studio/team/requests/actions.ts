@@ -8,7 +8,7 @@ import { canManageUsers } from "@/lib/auth/rbac";
 import { getCurrentEditorialUser } from "@/lib/auth/session";
 import { getPublicSiteUrl } from "@/lib/env";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { getFirebaseEditorialAccounts, getFirebaseEditorialIssuer, isFirebaseEnrollmentEnabled } from "@/lib/auth/firebase-editorial-enrollment";
+import { allowsLegacyEditorialLogin, getFirebaseEditorialAccounts, getFirebaseEditorialIssuer, isFirebaseEnrollmentEnabled } from "@/lib/auth/firebase-editorial-enrollment";
 
 export interface InvitationState { error?: string; link?: string }
 export interface MembershipDecisionState { error?: string; notice?: string }
@@ -52,8 +52,11 @@ export async function decideEditorialMembership(
       (decision === "approve" && role.data === null)) {
     return { error: "اختر قرارًا ودورًا صالحين لهذا العضو." };
   }
-  const admin = createAdminClient();
   const firebase = isFirebaseEnrollmentEnabled() && form.get("provider") === "firebase";
+  if (!firebase && !allowsLegacyEditorialLogin()) {
+    return { error: "انتهى التسجيل بالطريقة القديمة. أنشئ دعوة جديدة عبر Firebase." };
+  }
+  const admin = createAdminClient();
   const issuer = firebase ? getFirebaseEditorialIssuer() : null;
   if (firebase && !issuer) return { error: "إعدادات Firebase غير مكتملة." };
   if (firebase && role.data) {

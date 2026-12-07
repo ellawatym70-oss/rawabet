@@ -1,7 +1,7 @@
 "use server";
 
 import { z } from "zod";
-import { getFirebaseEditorialAccounts, getFirebaseEditorialIssuer, isFirebaseEnrollmentEnabled } from "@/lib/auth/firebase-editorial-enrollment";
+import { allowsLegacyEditorialLogin, getFirebaseEditorialAccounts, getFirebaseEditorialIssuer, isFirebaseEnrollmentEnabled } from "@/lib/auth/firebase-editorial-enrollment";
 import { canManageUsers } from "@/lib/auth/rbac";
 import { getCurrentEditorialUser } from "@/lib/auth/session";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -12,7 +12,7 @@ export interface LinkFirebaseAdminState { error?: string; notice?: string }
 export async function linkCurrentAdminToFirebase(
   _state: LinkFirebaseAdminState, form: FormData,
 ): Promise<LinkFirebaseAdminState> {
-  const accounts = isFirebaseEnrollmentEnabled() ? getFirebaseEditorialAccounts() : null;
+  const accounts = isFirebaseEnrollmentEnabled() && allowsLegacyEditorialLogin() ? getFirebaseEditorialAccounts() : null;
   const issuer = getFirebaseEditorialIssuer();
   if (!accounts || !issuer) return { error: "ربط Firebase غير متاح في هذه البيئة." };
   const profile = await getCurrentEditorialUser();
