@@ -5,6 +5,8 @@ import { createServer } from "node:http";
 import { setTimeout as delay } from "node:timers/promises";
 import { verifyPublicIndexing } from "./verify-public-indexing.mjs";
 import { createPublicationFixture, verifyPublicationLifecycle } from "./verify-publication-lifecycle.mjs";
+import { createPreviewReleaseFixture, verifyPreviewRelease } from "./verify-preview-release.mjs";
+import { verifyStudioPermissions } from "./verify-studio-permissions.mjs";
 
 const host = "127.0.0.1";
 const collection = {
@@ -59,11 +61,13 @@ const searchTopic = { id: "fixture-topic", name: "عادات الشاشة", slug
 let includeDynamicContent = true;
 let healthCheckAvailable = true;
 const publication = createPublicationFixture();
+const preview = createPreviewReleaseFixture(readerArticles[0], collection);
 
 const fixture = createServer(async (request, response) => {
   const url = new URL(request.url, "http://fixture.test");
   const filters = url.searchParams;
   const table = url.pathname.split("/").at(-1);
+  if (await preview.handle(request, response, url)) return;
   if (await publication.handle(request, response, url)) return;
   if (table === "axes" && !healthCheckAvailable) {
     response.writeHead(503, { "Content-Type": "application/json" });
@@ -71,8 +75,11 @@ const fixture = createServer(async (request, response) => {
     return;
   }
   if (table === "consume_request_budget") {
+    let input = "";
+    for await (const chunk of request) input += chunk;
+    const { request_scope } = JSON.parse(input);
     response.setHeader("content-type", "application/json");
-    response.end("17");
+    response.end(request_scope === "login" ? "0" : "17");
     return;
   }
   if (table === "search_published_articles") {
@@ -82,7 +89,7 @@ const fixture = createServer(async (request, response) => {
     // Supply known ranked results for this request. SQL normalization and ranking are verified separately.
     const staticMatches = search_query === "الشَّاشات" && filter_type === "article" &&
       filter_axis_slug === null && filter_angle_slug === searchTopic.slug ? published : [];
-    const matches = publication.searchResults(search_query) ?? staticMatches;
+    const matches = preview.searchResults(search_query) ?? publication.searchResults(search_query) ?? staticMatches;
     const page = matches.slice(page_offset, page_offset + page_limit).map((article) => {
       const row = { ...article, total_count: matches.length };
       delete row.content_json;
@@ -97,6 +104,7 @@ const fixture = createServer(async (request, response) => {
     const source = [...published, ...(includeDynamicContent ? readerArticles : [])];
     const lifecycleArticle = publication.publishedArticle();
     if (lifecycleArticle) source.splice(1, 0, lifecycleArticle);
+    if (preview.article()) source.unshift(preview.article());
     const ids = filters.get("id")?.match(/^in\.\((.*)\)$/)?.[1].split(",");
     rows = source.filter((article) =>
       (!filters.has("slug") || filters.get("slug") === `eq.${article.slug}`) &&
@@ -110,21 +118,38 @@ const fixture = createServer(async (request, response) => {
   } else if (table === "angles") {
     rows = [searchTopic];
   } else if (table === "media") {
-    if (filters.get("id") === `eq.${reportCover.id}` || filters.get("id") === `in.(${reportCover.id})`) rows = [reportCover];
+    const id = filters.get("id");
+    const ids = id?.match(/^in\.\((.*)\)$/)?.[1].split(",");
+    rows = [reportCover, preview.media()].filter((asset) =>
+      asset && (id === `eq.${asset.id}` || ids?.includes(asset.id)));
   } else if (table === "sources" && filters.get("article_id") === "eq.fixture-investigation") {
     rows = [{ id: "fixture-source", kind: "document", title: "مرجع لفحص صندوق المصادر", publisher: "", url: null, published_date: null, note: "", sort_order: 0 }];
   } else if (table === "collections") {
-    if (includeDynamicContent && (!filters.has("slug") || filters.get("slug") === `eq.${collection.slug}`)) {
-      rows = [collection];
-    }
+    const ids = filters.get("id")?.match(/^in\.\((.*)\)$/)?.[1].split(",");
+    rows = (includeDynamicContent ? [collection, preview.collection()] : []).filter((entry) =>
+      entry && (!filters.has("slug") || filters.get("slug") === `eq.${entry.slug}`) &&
+      (!ids || ids.includes(entry.id)));
   } else if (table === "collection_items") {
     rows = published.map((article, sort_order) => ({
       collection_id: collection.id, article_id: article.id, sort_order,
       articles: Object.fromEntries(Object.entries(article).filter(([key]) => key !== "content_json")),
       collections: collection,
     }));
+    const previewArticle = preview.article();
+    const previewCollection = preview.collection();
+    if (previewArticle && previewCollection) {
+      const summary = { ...previewArticle };
+      delete summary.content_json;
+      rows.push({
+        collection_id: previewCollection.id, article_id: previewArticle.id, sort_order: 0,
+        articles: summary, collections: previewCollection,
+      });
+    }
     if (filters.has("article_id")) {
       rows = rows.filter((row) => filters.get("article_id") === `eq.${row.article_id}`);
+    }
+    if (filters.get("collection_id")?.startsWith("eq.")) {
+      rows = rows.filter((row) => filters.get("collection_id") === `eq.${row.collection_id}`);
     }
   }
   const total = rows.length;
@@ -250,6 +275,7 @@ async function verifyHistoricalLinks() {
 try {
   assert.equal((await once(npm("build", env), "exit"))[0], 0, "Production build");
   await startApp(env);
+  await verifyPreviewRelease(origin, preview, published[0], collection);
   assert.equal((await once(npm("test:integration", env), "exit"))[0], 0, "Public and studio HTTP tests");
   await verifyHealthRecovery();
 
@@ -280,6 +306,11 @@ try {
   console.log("Verified Arabic filtered search, historical article URLs, and populated navigation.");
   await verifyPublicIndexing(origin, [published[0], ...readerArticles], articles.at(-1).slug);
   await verifyPublicationLifecycle(origin, publication);
+  await verifyStudioPermissions(origin, publication);
+  if (process.env.RAWABET_TEST_BROWSER) {
+    const { verifyEditorContinuity } = await import("./verify-editor-continuity.mjs");
+    await verifyEditorContinuity(origin, publication, process.env.RAWABET_TEST_BROWSER, [published[0], ...readerArticles]);
+  }
 
   const stopped = once(app, "exit");
   app.kill();

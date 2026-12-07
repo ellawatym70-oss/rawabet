@@ -1,5 +1,10 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { scryptSync } from "node:crypto";
+
+export const fixtureReviewPin = "12345678";
+const fixturePinSalt = Buffer.alloc(16);
+const fixturePinDigest = `${fixturePinSalt.toString("hex")}:${scryptSync(fixtureReviewPin, fixturePinSalt, 32).toString("hex")}`;
 
 const editorId = "34bd5a80-86e8-4a63-93d2-866e5a1657ae";
 const articleId = "11b86495-f34a-4d5a-b70f-2ccb756f4aa6";
@@ -9,6 +14,31 @@ const editor = {
   email: null, role: "editor_in_chief", can_review_facts: false,
   bio: "", avatar_media_id: null, is_active: true,
 };
+const studioRoleCases = [
+  ["owner", "writer", true, false],
+  ["otherWriter", "writer", true, false],
+  ["reviewer", "writer", true, true],
+  ["editor", "editor", true, false],
+  ["admin", "admin", true, false],
+  ["mediaManager", "media_manager", true, false],
+  ["inactive", "admin", false, true],
+];
+export const fixtureStudioActors = Object.fromEntries(studioRoleCases.map(([name, role, is_active, can_review_facts], index) => [
+  name,
+  {
+    ...editor, id: `87a26e04-8fd4-4a26-ad9a-${String(index + 1).padStart(12, "0")}`,
+    role, is_active, can_review_facts, slug: `fixture-${name}`, email: `${name}@example.test`,
+  },
+]));
+fixtureStudioActors.chief = editor;
+
+function fixtureAccessToken(actor) {
+  return actor.id === editorId ? token : `local-studio-fixture-${actor.id}`;
+}
+
+const fixtureActorsByToken = new Map(Object.values(fixtureStudioActors).map((actor) => [
+  `Bearer ${fixtureAccessToken(actor)}`, actor,
+]));
 const searchPhrase = "دورة النشر المحلية";
 const firstSlug = "اختبار-دورة-النشر";
 const nextSlug = "اختبار-رابط-النشر-الجديد";
@@ -27,6 +57,10 @@ function json(response, data, status = 200) {
   response.end(JSON.stringify(data));
 }
 
+export function isFixtureEditor(request) {
+  return fixtureActorsByToken.has(request.headers.authorization);
+}
+
 async function readJson(request) {
   let text = "";
   for await (const chunk of request) text += chunk;
@@ -37,6 +71,7 @@ export function createPublicationFixture() {
   let article = { ...draft };
   let hero = false;
   let trashed = false;
+  let reviewComment;
   const redirects = new Set();
   const transitions = [];
   return {
@@ -44,15 +79,70 @@ export function createPublicationFixture() {
     historicalTarget: (slug) => redirects.has(slug) ? article : null,
     searchResults: (query) => query === searchPhrase ? (article.status === "published" ? [article] : []) : null,
     state: () => ({ version: article.version, slug: article.slug, status: article.status, title: article.title, hero, trashed, transitions }),
+    reviewComment: () => reviewComment,
+    useDraftOwner(owner) {
+      assert.equal(article.status, "draft");
+      article = { ...article, created_by: owner.id };
+    },
     async handle(request, response, url) {
       const table = url.pathname.split("/").at(-1);
       const filters = url.searchParams;
-      const authorized = request.headers.authorization === `Bearer ${token}`;
-      if (url.pathname === "/auth/v1/user" && authorized) {
-        json(response, { id: editorId, aud: "authenticated", app_metadata: {}, user_metadata: {}, created_at: "2026-01-01T00:00:00Z" });
-      } else if (authorized && table === "profiles" && filters.get("id") === `eq.${editorId}`) {
-        json(response, [editor]);
-      } else if (authorized && table === "articles" && filters.get("id") === `eq.${articleId}`) {
+      const actor = fixtureActorsByToken.get(request.headers.authorization);
+      if (table === "read_review_pin_digest" && request.headers.apikey === "local-fixture") {
+        const { actor_id } = await readJson(request);
+        json(response, actor_id === editorId ? fixturePinDigest : null);
+      } else if (table === "list_editorial_requests" && request.headers.apikey === "local-fixture") {
+        const input = await readJson(request);
+        assert.equal(input.admin_id, fixtureStudioActors.admin.id);
+        json(response, [{ profile_id: fixtureStudioActors.inactive.id, email: "applicant@example.test",
+          full_name: "عضو اختبار الدعوات", requested_at: "2026-12-05T00:00:00Z" }]);
+      } else if (table === "return_article_from_review" && request.headers.apikey === "local-fixture") {
+        const decision = await readJson(request);
+        assert.equal(decision.actor_id, editorId);
+        assert.equal(decision.target_article_id, articleId);
+        if (decision.expected_version !== article.version || article.status !== "in_review") {
+          json(response, false);
+        } else {
+          reviewComment = decision.review_comment;
+          article = { ...article, status: "changes_requested", version: article.version + 1 };
+          json(response, true);
+        }
+      } else if (table === "approve_article_publication" && request.headers.apikey === "local-fixture") {
+        const approval = await readJson(request);
+        assert.equal(approval.verified_digest, fixturePinDigest);
+        assert.equal(approval.actor_id, editorId);
+        assert.equal(approval.article_id, articleId);
+        if (approval.expected_version !== article.version || trashed) {
+          json(response, []);
+        } else {
+          article = {
+            ...article,
+            version: article.version + 1,
+            status: approval.target_status,
+            scheduled_at: approval.publish_at,
+            published_at: approval.target_status === "published"
+              ? article.published_at ?? new Date().toISOString() : article.published_at,
+          };
+          json(response, [article]);
+        }
+      } else if (url.pathname === "/auth/v1/user" && actor) {
+        json(response, { id: actor.id, aud: "authenticated", app_metadata: {}, user_metadata: {}, created_at: "2026-01-01T00:00:00Z" });
+      } else if (actor && table === "profiles" && filters.get("id") === `eq.${actor.id}`) {
+        json(response, [actor]);
+      } else if (actor && table === "profiles" && filters.get("order") === "created_at.asc") {
+        json(response, Object.values(fixtureStudioActors).map((member) => ({ ...member, created_at: "2026-01-01T00:00:00Z" })));
+      } else if (actor?.role === "editor_in_chief" && table === "articles" && !filters.has("id") && filters.get("status") === "eq.in_review") {
+        json(response, !trashed && article.status === "in_review" ? [{ id: article.id, title: article.title }] : []);
+      } else if (actor && table === "articles" && filters.get("id") === `eq.${articleId}`) {
+        // Model the hosted SELECT policy so the app sees the same row visibility.
+        const canRead = article.status === "published" || (actor.is_active && (
+          ["admin", "editor_in_chief", "editor"].includes(actor.role) ||
+          actor.can_review_facts || article.created_by === actor.id
+        ));
+        if (!canRead || trashed) {
+          json(response, []);
+          return true;
+        }
         if (request.method === "PATCH") {
           const patch = await readJson(request);
           if (filters.get("version") !== `eq.${article.version}`) {
@@ -61,31 +151,31 @@ export function createPublicationFixture() {
           }
           article = { ...article, ...patch };
         }
-        json(response, trashed ? [] : [article]);
-      } else if (table === "frontpage_slots" && (request.method === "GET" || authorized)) {
+        json(response, [article]);
+      } else if (table === "frontpage_slots" && (request.method === "GET" || actor)) {
         if (request.method === "POST") {
           const [slot] = await readJson(request);
           hero = slot.slot_key === "hero" && slot.article_id === articleId;
         }
         json(response, hero ? [{ slot_key: "hero", article_id: articleId, collection_id: null }] : []);
-      } else if (authorized && table === "article_slug_redirects" && request.method === "POST") {
+      } else if (actor && table === "article_slug_redirects" && request.method === "POST") {
         const alias = await readJson(request);
         assert.equal(alias.article_id, articleId);
         redirects.add(alias.old_slug);
         json(response, null);
-      } else if (authorized && table === "activity_log" && request.method === "POST") {
+      } else if (actor && table === "activity_log" && request.method === "POST") {
         const activity = await readJson(request);
-        if (activity.entity_id === articleId) transitions.push(activity.to_status);
+        if (activity.entity_id === articleId && activity.to_status) transitions.push(activity.to_status);
         json(response, null);
-      } else if (authorized && table === "article_revisions" && request.method === "POST") {
+      } else if (actor && table === "article_revisions" && request.method === "POST") {
         json(response, []);
-      } else if (authorized && table === "move_articles_to_trash" && request.method === "POST") {
+      } else if (actor && table === "move_articles_to_trash" && request.method === "POST") {
         assert.deepEqual(await readJson(request), { article_ids: [articleId] });
         trashed = true;
         hero = false;
         article = { ...article, status: "archived", version: article.version + 1 };
         json(response, [{ article_slug: article.slug }]);
-      } else if (authorized && table === "restore_trashed_article" && request.method === "POST") {
+      } else if (actor && table === "restore_trashed_article" && request.method === "POST") {
         assert.deepEqual(await readJson(request), { article_id: articleId });
         assert.equal(trashed, true);
         trashed = false;
@@ -99,26 +189,47 @@ export function createPublicationFixture() {
   };
 }
 
-export async function verifyPublicationLifecycle(origin, fixture) {
+export function getFixtureEditorSession(actor = editor) {
+  const session = {
+    access_token: fixtureAccessToken(actor), refresh_token: "local-fixture-refresh", token_type: "bearer",
+    expires_at: Math.floor(Date.now() / 1000) + 3600, user: { id: actor.id, aud: "authenticated" },
+  };
+  return {
+    articleId,
+    editorPath: `/studio/articles/${articleId}`,
+    cookieName: "sb-127-auth-token",
+    cookieValue: `base64-${Buffer.from(JSON.stringify(session)).toString("base64url")}`,
+    backupKey: `rawabet:draft:${articleId}`,
+  };
+}
+
+export function fixtureEditorCookie(actor) {
+  const { cookieName, cookieValue } = getFixtureEditorSession(actor);
+  return `${cookieName}=${cookieValue}`;
+}
+
+export function createFixtureActionInvoker(origin, path = getFixtureEditorSession().editorPath, actor = editor) {
   // Resolve server-action IDs from this production build. No hardcoded build IDs or live credentials.
   const manifest = JSON.parse(readFileSync(new URL("../../.next/server/server-reference-manifest.json", import.meta.url), "utf8"));
-  const editorPath = `/studio/articles/${articleId}`;
-  const session = {
-    access_token: token, refresh_token: "local-fixture-refresh", token_type: "bearer",
-    expires_at: Math.floor(Date.now() / 1000) + 3600, user: { id: editorId, aud: "authenticated" },
-  };
-  const cookie = `sb-127-auth-token=base64-${Buffer.from(JSON.stringify(session)).toString("base64url")}`;
+  const cookie = fixtureEditorCookie(actor);
 
-  async function invoke(exportedName, payload, expected = /"ok":true/) {
+  return async function invoke(exportedName, args, expected = /"ok":true/) {
     const entry = Object.entries(manifest.node).find(([, action]) => action.exportedName === exportedName);
     assert.ok(entry, `Server action ${exportedName} present in production`);
-    const response = await fetch(origin + editorPath, {
-      method: "POST", redirect: "manual", body: JSON.stringify([payload]),
+    const response = await fetch(origin + path, {
+      method: "POST", redirect: "manual", body: JSON.stringify(args),
       headers: { origin, cookie, "next-action": entry[0], "content-type": "text/plain;charset=UTF-8" },
     });
     assert.equal(response.status, 200, exportedName);
-    assert.match(await response.text(), expected, exportedName);
-  }
+    const result = await response.text();
+    assert.match(result, expected, exportedName);
+    return result;
+  };
+}
+
+export async function verifyPublicationLifecycle(origin, fixture) {
+  const invokeAction = createFixtureActionInvoker(origin);
+  const invoke = (name, payload, expected) => invokeAction(name, [payload], expected);
 
   const articlePath = (slug) => `/articles/${encodeURIComponent(slug)}`;
   async function verifyPublicRoutes(expectedSlug) {
@@ -155,7 +266,11 @@ export async function verifyPublicationLifecycle(origin, fixture) {
 
   await verifyPublicRoutes(null);
   await verifyArticle(firstSlug, 404);
-  await invoke("transitionArticleStatusAction", { articleId, expectedVersion: 1, nextStatus: "published" });
+  const publish = { articleId, expectedVersion: 1, nextStatus: "published" };
+  await invoke("transitionArticleStatusAction", publish, /"code":"REVIEW_PIN"/);
+  await invoke("transitionArticleStatusAction", { ...publish, reviewPin: "87654321" }, /"code":"REVIEW_PIN"/);
+  await invoke("transitionArticleStatusAction", { ...publish, reviewPin: fixtureReviewPin });
+  await invoke("transitionArticleStatusAction", { ...publish, reviewPin: fixtureReviewPin }, /"code":"CONFLICT"/);
   assert.equal(fixture.state().status, "published");
   await verifyPublicRoutes(firstSlug);
   await verifyArticle(firstSlug, 200);
@@ -182,7 +297,7 @@ export async function verifyPublicationLifecycle(origin, fixture) {
   await verifyPublicRoutes(null);
   assert.deepEqual(fixture.state().transitions, ["published", "draft"]);
 
-  await invoke("transitionArticleStatusAction", { articleId, expectedVersion: 4, nextStatus: "published" });
+  await invoke("transitionArticleStatusAction", { articleId, expectedVersion: 4, nextStatus: "published", reviewPin: fixtureReviewPin });
   await verifyPublicRoutes(nextSlug);
   await invoke("deleteArticleAction", articleId);
   assert.equal(fixture.state().trashed, true);
@@ -192,7 +307,9 @@ export async function verifyPublicationLifecycle(origin, fixture) {
 
   await invoke("restoreTrashedArticleAction", articleId);
   assert.equal(fixture.state().trashed, false);
-  const restoredResponse = await fetch(`${origin}/api/studio/views/article-edit?id=${articleId}`, { headers: { cookie } });
+  const restoredResponse = await fetch(`${origin}/api/studio/views/article-edit?id=${articleId}`, {
+    headers: { cookie: fixtureEditorCookie() },
+  });
   assert.equal(restoredResponse.status, 200);
   const { initialArticle: restored } = await restoredResponse.json();
   assert.equal(restored.status, "draft");

@@ -1,10 +1,13 @@
 import { Suspense } from "react";
 import type { Metadata } from "next";
+import { getImageProps } from "next/image";
 import { notFound, permanentRedirect } from "next/navigation";
 import { getPublicSiteUrl } from "@/lib/env";
 import { getSectionByType } from "@/lib/format/arabic";
 import {
+  ARTICLE_COVER_SIZES,
   buildArticleJsonLd,
+  canOptimizeArticleCover,
   serializeJsonLd,
 } from "@/lib/public/article-helpers";
 import {
@@ -115,8 +118,25 @@ async function ArticleStructuredData({ params }: ArticlePageProps) {
     siteUrl
   );
 
+  const cover = article.coverMedia;
+  const coverHint = article.type === "data_report" && cover && canOptimizeArticleCover(cover.url)
+    ? getImageProps({ src: cover.url, alt: cover.altText, fill: true, sizes: ARTICLE_COVER_SIZES }).props
+    : null;
+
   return (
-    <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: serializeJsonLd(jsonLd) }} />
+    <>
+      {coverHint && (
+        <link
+          rel="preload"
+          as="image"
+          href={coverHint.srcSet ? undefined : coverHint.src}
+          imageSrcSet={coverHint.srcSet}
+          imageSizes={coverHint.sizes}
+          fetchPriority="high"
+        />
+      )}
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: serializeJsonLd(jsonLd) }} />
+    </>
   );
 }
 

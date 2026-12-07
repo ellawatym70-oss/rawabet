@@ -1,6 +1,12 @@
 import type { EditorialArticleType } from "@/components/ui/Badge";
 import type { TipTapNodeLike } from "@/lib/editorial/helpers";
 
+export const ARTICLE_COVER_SIZES = "(width < 48rem) min(680px, calc(100vw - 2rem)), 680px";
+
+export function canOptimizeArticleCover(url: string): boolean {
+  return url.startsWith("/") || url.includes(".supabase.co/");
+}
+
 export interface ChapterOutlineItem {
   id: string;
   index: number;

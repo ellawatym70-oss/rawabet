@@ -34,6 +34,17 @@ export const getCurrentEditorialUser = cache(
       return null;
     }
 
+    if (process.env.RAWABET_FIREBASE_ENROLLMENT === "1") {
+      const { getFirebaseEditorialDbSession } = await import("./firebase-editorial-session");
+      const firebase = await getFirebaseEditorialDbSession();
+      if (firebase) {
+        const { data, error } = await firebase.client.from("profiles")
+          .select("id, full_name, slug, email, role, can_review_facts, bio, avatar_media_id, is_active")
+          .eq("id", firebase.profileId).maybeSingle();
+        return error || !data?.is_active ? null : data;
+      }
+      if (process.env.RAWABET_ALLOW_LEGACY_STUDIO_LOGIN !== "1") return null;
+    }
     const supabase = await createClient();
     const {
       data: { user },
@@ -56,6 +67,7 @@ export const getCurrentEditorialUser = cache(
       return null;
     }
 
+    if (process.env.RAWABET_FIREBASE_ENROLLMENT === "1" && profile.role !== "admin") return null;
     return profile;
   }
 );

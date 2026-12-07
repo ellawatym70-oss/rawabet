@@ -102,4 +102,31 @@ test("article documents respect current slugs and published redirects", async (t
     assert.equal(response.headers.get("location"), null);
     assert.equal(response.headers.get("x-middleware-next"), "1");
   });
+  await t.test("preloads frontpage data only for the unfiltered document", async () => {
+    const headers = { "sec-fetch-dest": "document" };
+    const document = await proxy(new NextRequest(origin + "/", { headers }));
+    assert.equal(document.headers.get("link"),
+      "</api/public/views/frontpage>; rel=preload; as=fetch; crossorigin=anonymous");
+    for (const request of [
+      new NextRequest(origin + "/?page=2", { headers }),
+      new NextRequest(origin + "/", { headers: { rsc: "1" } }),
+    ]) {
+      assert.equal((await proxy(request)).headers.get("link"), null);
+    }
+  });
+  await t.test("preloads a section only for a known section document without filters", async () => {
+    const headers = { "sec-fetch-dest": "document" };
+    const path = "/sections/news";
+    const page = await proxy(new NextRequest(origin + path, { headers }));
+    assert.equal(page.headers.get("link"),
+      "</api/public/views/section?slug=news>; rel=preload; as=fetch; crossorigin=anonymous");
+    for (const request of [
+      new NextRequest(origin + path + "?page=2", { headers }),
+      new NextRequest(origin + path + "?angle=screen-habits", { headers }),
+      new NextRequest(origin + "/sections/unknown", { headers }),
+      new NextRequest(origin + path, { headers: { rsc: "1" } }),
+    ]) {
+      assert.equal((await proxy(request)).headers.get("link"), null);
+    }
+  });
 });

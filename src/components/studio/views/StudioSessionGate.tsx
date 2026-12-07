@@ -1,6 +1,6 @@
 "use client";
 
-import type { ReactNode } from "react";
+import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import { BrandMark } from "@/components/brand/BrandMark";
@@ -11,6 +11,11 @@ import { BrowserData } from "@/components/ui/BrowserData";
 import { StateNotice } from "@/components/ui/StateNotice";
 import { signOutAction } from "@/lib/auth/actions";
 import type { EditorialProfile } from "@/lib/auth/rbac";
+import { initializeStudioTabTransport } from "@/lib/auth/studio-tab-browser";
+import { studioTabSessionKey } from "@/lib/auth/studio-tab-session";
+
+const EditorialProfileContext = createContext<EditorialProfile | null>(null);
+export const useStudioProfile = () => useContext(EditorialProfileContext);
 
 export function StudioLoadingFallback() {
   return (
@@ -20,10 +25,45 @@ export function StudioLoadingFallback() {
   );
 }
 
-export function StudioSessionGate({ children }: { children: ReactNode }) {
+export function StudioSessionGate({ children, firebaseEnabled = false }: { children: ReactNode; firebaseEnabled?: boolean }) {
   const pathname = usePathname();
   const query = useSearchParams().toString();
   const nextPath = query ? `${pathname}?${query}` : pathname;
+  const [ready, setReady] = useState(!firebaseEnabled);
+  const [locked, setLocked] = useState(false);
+
+  useEffect(() => {
+    if (!firebaseEnabled) return;
+    let mounted = true;
+    void initializeStudioTabTransport().then(() => { if (mounted) setReady(true); });
+    const interval = window.setInterval(async () => {
+      if (!sessionStorage.getItem(studioTabSessionKey)) return;
+      const response = await fetch("/api/studio/session", { cache: "no-store" }).catch(() => null);
+      if (mounted && response?.status === 401) setLocked(true);
+    }, 15000);
+    let lastSignal = 0;
+    async function sendActivity(event: Event) {
+      if (!event.isTrusted || document.visibilityState !== "visible" || Date.now() - lastSignal < 15000 ||
+          !sessionStorage.getItem(studioTabSessionKey)) return;
+      lastSignal = Date.now();
+      const response = await fetch("/api/studio/session/activity", { method: "POST", cache: "no-store" }).catch(() => null);
+      if (mounted && response?.status === 401) setLocked(true);
+    }
+    window.addEventListener("keydown", sendActivity);
+    window.addEventListener("pointerdown", sendActivity);
+    window.addEventListener("wheel", sendActivity, { passive: true });
+    return () => {
+      mounted = false;
+      window.clearInterval(interval);
+      window.removeEventListener("keydown", sendActivity);
+      window.removeEventListener("pointerdown", sendActivity);
+      window.removeEventListener("wheel", sendActivity);
+    };
+  }, [firebaseEnabled]);
+
+  if (!ready) return <StudioLoadingFallback />;
+  if (locked) return <StateNotice variant="error" title="انتهت جلسة الدخول" description="سجّل دخولك لاستكمال العمل."
+    actionLabel="تسجيل الدخول" actionHref={`/login?next=${encodeURIComponent(nextPath)}`} />;
 
   return (
     <BrowserData<{ profile: EditorialProfile }>
@@ -31,6 +71,7 @@ export function StudioSessionGate({ children }: { children: ReactNode }) {
       loading={<StudioLoadingFallback />}
       loginHref={`/login?next=${encodeURIComponent(nextPath)}`}
       refreshOnFocus
+      keepDataOnNetworkError
     >
       {({ profile }) => <StudioSessionContent key={profile.id} profile={profile}>{children}</StudioSessionContent>}
     </BrowserData>
@@ -81,5 +122,5 @@ function StudioSessionContent({ profile, children }: { profile: EditorialProfile
     );
   }
 
-  return <StudioShell profile={profile}>{children}</StudioShell>;
+  return <EditorialProfileContext.Provider value={profile}><StudioShell profile={profile}>{children}</StudioShell></EditorialProfileContext.Provider>;
 }

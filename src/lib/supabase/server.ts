@@ -8,6 +8,15 @@ import type { Database } from "@/types/database";
  * and Route Handlers using Next.js async cookies().
  */
 export async function createClient() {
+  if (process.env.RAWABET_FIREBASE_ENROLLMENT === "1") {
+    const { getFirebaseEditorialDbSession } = await import("@/lib/auth/firebase-editorial-session");
+    const firebase = await getFirebaseEditorialDbSession();
+    if (firebase) return firebase.client;
+  }
+  return createLegacyAuthClient();
+}
+
+export async function createLegacyAuthClient() {
   const { url, publishableKey } = getPublicSupabaseEnv();
   const cookieStore = await cookies();
 

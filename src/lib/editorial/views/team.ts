@@ -31,5 +31,6 @@ export async function loadTeam(profile: EditorialProfile) {
 
   return {
     currentUserId: profile.id, canManage: canManageUsers(profile), members,
+    firebaseEnrollment: process.env.RAWABET_FIREBASE_ENROLLMENT === "1",
   } satisfies ComponentProps<typeof TeamManagerClient>;
 }

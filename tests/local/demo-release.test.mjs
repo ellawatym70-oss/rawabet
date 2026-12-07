@@ -13,6 +13,10 @@ export async function createClient() {
   calls.push("client");
   return {};
 }
+export function createAdminClient() {
+  calls.push("admin-client");
+  return {};
+}
 export async function seedDemoContent() {
   calls.push("seed");
   return { ok: true };
@@ -27,7 +31,7 @@ export function revalidateEditorialContent() {}
 test("the demo seed requires explicit preview configuration and preserves cleanup", async (t) => {
   const stubs = new Set([
     "next/cache", "@/lib/auth/session", "@/lib/cache/tags",
-    "@/lib/editorial/demo-content", "@/lib/supabase/server",
+    "@/lib/editorial/demo-content", "@/lib/supabase/server", "@/lib/supabase/admin",
   ]);
   const hooks = registerHooks({
     resolve(specifier, context, nextResolve) {
@@ -67,7 +71,7 @@ test("the demo seed requires explicit preview configuration and preserves cleanu
       assert.deepEqual(calls, []);
       role = "admin";
       assert.equal((await settings.seedDemoEditorialContentAction()).ok, true);
-      assert.deepEqual(calls, ["client", "seed"]);
+      assert.deepEqual(calls, ["admin-client", "seed"]);
     });
   } finally {
     if (previous === undefined) delete process.env[key];

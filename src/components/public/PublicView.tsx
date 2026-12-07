@@ -23,13 +23,19 @@ export function PublicView<View extends ViewName>({
   children: (data: PublicViewData<View>) => ReactNode;
 }) {
   const params = useParams();
-  const query = new URLSearchParams(useSearchParams().toString());
+  const filters = useSearchParams().toString();
+  const query = new URLSearchParams(filters);
   const slug = slugParam && params[slugParam];
   if (typeof slug === "string") query.set("slug", slug);
   const suffix = query.size ? `?${query}` : "";
 
   return (
-    <BrowserData<PublicViewData<View>> url={`/api/public/views/${view}${suffix}`} loading={<PublicViewLoading />} refreshOnFocus>
+    <BrowserData<PublicViewData<View>>
+      url={`/api/public/views/${view}${suffix}`}
+      loading={<PublicViewLoading />}
+      useInitialPreload={!filters && (view === "frontpage" || (view === "section" && typeof slug === "string"))}
+      refreshOnFocus
+    >
       {children}
     </BrowserData>
   );

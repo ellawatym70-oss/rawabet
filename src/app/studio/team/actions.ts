@@ -42,6 +42,9 @@ const createMemberSchema = z.object({
 export async function createTeamMemberAction(
   rawInput: z.input<typeof createMemberSchema>
 ): Promise<TeamActionResult> {
+  if (process.env.RAWABET_FIREBASE_ENROLLMENT === "1") {
+    return { ok: false, error: "أنشئ حسابات Firebase من «طلبات الانضمام»." };
+  }
   const actor = await getCurrentEditorialUser();
   if (!actor) {
     return { ok: false, error: "انتهت الجلسة. يرجى تسجيل الدخول مجدداً." };

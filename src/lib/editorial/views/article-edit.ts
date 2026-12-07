@@ -25,7 +25,8 @@ export async function loadEditArticle(profile: EditorialProfile, params: URLSear
   const isAuthorOrCreator =
     loaded.article.created_by === profile.id || loaded.isCoAuthor;
 
-  const editable = canEditArticle(
+  const lockedEdition = ["published", "scheduled"].includes(loaded.article.status);
+  const editable = !lockedEdition && canEditArticle(
     profile,
     loaded.article.created_by,
     loaded.article.status,

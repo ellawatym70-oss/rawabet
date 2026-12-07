@@ -6,6 +6,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
   BarChart2,
+  ClipboardCheck,
   ExternalLink,
   FileText,
   FolderKanban,
@@ -27,6 +28,7 @@ import {
   canManageDemoContent,
   canManageTaxonomyAndCollections,
   canManageUsers,
+  canPublishOrSchedule,
   canReviewFacts,
   canUploadMedia,
   canViewAnalytics,
@@ -106,6 +108,7 @@ export function StudioShell({
   const navItems: StudioNavItem[] = [
     { href: "/studio", label: "اليوم", Icon: Home, visible: true },
     { href: "/studio/articles", label: "المواد", Icon: FileText, visible: true },
+    { href: "/studio/review", label: "قيد المراجعة", Icon: ClipboardCheck, visible: canPublishOrSchedule(profile) },
     {
       href: "/studio/media",
       label: "الوسائط",

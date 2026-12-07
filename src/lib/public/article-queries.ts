@@ -9,6 +9,7 @@ import type {
   SourceKind,
 } from "@/lib/editorial/types";
 import { createPublicClient } from "@/lib/supabase/public";
+import { createClient } from "@/lib/supabase/server";
 import {
   ARTICLE_PUBLIC_COLUMNS,
   getPublicArticleCoverUrl,
@@ -131,15 +132,26 @@ export async function getPublishedArticleBySlug(
   cacheLife("minutes");
   cacheTag(CACHE_TAGS.articles, CACHE_TAGS.article(slug));
 
-  const supabase = createPublicClient();
-  const { data: article } = await supabase
+  const result = await loadReaderArticle(createPublicClient(), { slug });
+  return result?.article ?? null;
+}
+
+export async function loadReviewReaderArticle(id: string) {
+  return loadReaderArticle(await createClient(), { id });
+}
+
+async function loadReaderArticle(
+  supabase: ReturnType<typeof createPublicClient>,
+  locator: { slug: string } | { id: string },
+): Promise<{ article: PublicArticleDetail; version: number } | null> {
+  const query = supabase
     .from("articles")
     .select(
-      "id, slug, type, kicker, title, subtitle, excerpt, content_json, cover_media_id, published_at, updated_at, reading_time_min, facts_reviewed, type_data, seo_meta, created_by"
-    )
-    .eq("slug", slug)
-    .eq("status", "published")
-    .maybeSingle();
+      "id, slug, type, kicker, title, subtitle, excerpt, content_json, cover_media_id, published_at, updated_at, reading_time_min, facts_reviewed, type_data, seo_meta, created_by, version"
+    );
+  const { data: article } = await ("slug" in locator
+    ? query.eq("slug", locator.slug).eq("status", "published")
+    : query.eq("id", locator.id).eq("status", "in_review").is("trashed_at", null)).maybeSingle();
 
   if (!article) {
     return null;
@@ -421,7 +433,7 @@ export async function getPublishedArticleBySlug(
       ? typeData.guest_media_url.trim()
       : null;
 
-  return {
+  return { version: article.version, article: {
     id: article.id,
     slug: article.slug,
     type: article.type,
@@ -459,7 +471,7 @@ export async function getPublishedArticleBySlug(
     })),
     collectionContext,
     relatedArticles,
-  };
+  } };
 }
 
 /**

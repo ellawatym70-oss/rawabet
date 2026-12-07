@@ -4,6 +4,7 @@ import { useRefreshBrowserData } from "@/components/ui/BrowserData";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
+import { openArticleEditingCopy } from "@/app/studio/articles/edition-actions";
 import { useRouter } from "next/navigation";
 import {
   AlertTriangle,
@@ -13,7 +14,6 @@ import {
   CheckCircle2,
   Eye,
   FileCheck2,
-  MessageSquareWarning,
   PanelLeftClose,
   PanelLeftOpen,
   RefreshCw,
@@ -197,13 +197,13 @@ export function ArticleEditorWorkspace({
   const [restoringRevisionId, setRestoringRevisionId] = useState<string | null>(
     null
   );
-  const [changesModalOpen, setChangesModalOpen] = useState(false);
-  const [changesNote, setChangesNote] = useState("");
   const [scheduleModalOpen, setScheduleModalOpen] = useState(false);
   const [scheduleDatetime, setScheduleDatetime] = useState(
     toLocalDatetimeInputValue(initialArticle.scheduled_at)
   );
   const [publishModalOpen, setPublishModalOpen] = useState(false);
+  const [reviewPin, setReviewPin] = useState("");
+  const reviewTarget = useRef<{ articleId: string; version: number } | null>(null);
   const [correctionModalOpen, setCorrectionModalOpen] = useState(false);
   const [correctionSummary, setCorrectionSummary] = useState("");
   const [isPublicCorrection, setIsPublicCorrection] = useState(true);
@@ -612,16 +612,30 @@ export function ArticleEditorWorkspace({
     };
   }
 
-  async function handleTransition(
-    nextStatus: ArticleStatus,
-    extra?: { reviewNote?: string; scheduledAt?: string }
-  ) {
+  async function openPublicationConfirmation(nextStatus: "published" | "scheduled") {
     setWorkflowBusy(true);
     try {
       const synced = await ensureSavedBeforeWorkflow();
-      if (!synced.ok || !synced.articleId) {
-        return;
-      }
+      if (!synced.ok || !synced.articleId) return;
+      reviewTarget.current = { articleId: synced.articleId, version: synced.version };
+      setReviewPin("");
+      if (nextStatus === "published") setPublishModalOpen(true);
+      else setScheduleModalOpen(true);
+    } finally {
+      setWorkflowBusy(false);
+    }
+  }
+
+  async function handleTransition(
+    nextStatus: ArticleStatus,
+    extra?: { reviewNote?: string; scheduledAt?: string; reviewPin?: string }
+  ) {
+    setWorkflowBusy(true);
+    if (extra?.reviewPin) setReviewPin("");
+    try {
+      const isPublication = nextStatus === "published" || nextStatus === "scheduled";
+      const synced = isPublication ? reviewTarget.current : await ensureSavedBeforeWorkflow();
+      if (!synced?.articleId || ("ok" in synced && !synced.ok)) return;
 
       const res = await transitionArticleStatusAction({
         articleId: synced.articleId,
@@ -629,6 +643,7 @@ export function ArticleEditorWorkspace({
         nextStatus,
         reviewNote: extra?.reviewNote,
         scheduledAt: extra?.scheduledAt,
+        reviewPin: extra?.reviewPin,
       });
 
       if (!res.ok) {
@@ -677,8 +692,6 @@ export function ArticleEditorWorkspace({
         setReviewNotes((prev) => [addedNote, ...prev]);
       }
 
-      setChangesModalOpen(false);
-      setChangesNote("");
       setScheduleModalOpen(false);
       setPublishModalOpen(false);
 
@@ -1013,6 +1026,22 @@ export function ArticleEditorWorkspace({
             {inspectorOpen ? "إخفاء الخصائص" : "الخصائص"}
           </Button>
 
+          {articleId && (status === "published" || status === "scheduled") &&
+              ["admin", "editor_in_chief", "editor"].includes(profile.role) && (
+            <Button type="button" variant="secondary" size="studio" loading={workflowBusy} onClick={async () => {
+              setWorkflowBusy(true);
+              try {
+                const result = await openArticleEditingCopy(articleId);
+                if (result.id) router.push(`/studio/articles/${result.id}`);
+                else pushToast({ message: result.error ?? "تعذّر فتح نسخة التعديل.", tone: "danger" });
+              } catch {
+                pushToast({ message: "تعذّر فتح نسخة التعديل.", tone: "danger" });
+              } finally {
+                setWorkflowBusy(false);
+              }
+            }}>فتح نسخة للتعديل</Button>
+          )}
+
           {effectiveEditable ? (
             <Button
               type="button"
@@ -1063,31 +1092,6 @@ export function ArticleEditorWorkspace({
           ) : null}
 
           {status === "in_review" &&
-          canTransitionArticle(
-            profile,
-            status,
-            "changes_requested",
-            isAuthorOrCreator
-          ) ? (
-            <Button
-              type="button"
-              variant="secondary"
-              size="studio"
-              disabled={workflowBusy || Boolean(conflictState)}
-              onClick={() => setChangesModalOpen(true)}
-              icon={
-                <MessageSquareWarning
-                  size={15}
-                  strokeWidth={1.5}
-                  aria-hidden="true"
-                />
-              }
-            >
-              طلب تعديلات
-            </Button>
-          ) : null}
-
-          {status === "in_review" &&
           canTransitionArticle(profile, status, "ready", isAuthorOrCreator) ? (
             <Button
               type="button"
@@ -1122,7 +1126,7 @@ export function ArticleEditorWorkspace({
                         toLocalDatetimeInputValue(tomorrow.toISOString())
                       );
                     }
-                    setScheduleModalOpen(true);
+                    void openPublicationConfirmation("scheduled");
                   }}
                   icon={
                     <CalendarClock
@@ -1140,7 +1144,7 @@ export function ArticleEditorWorkspace({
                 variant="primary"
                 size="studio"
                 disabled={workflowBusy || Boolean(conflictState)}
-                onClick={() => setPublishModalOpen(true)}
+                onClick={() => void openPublicationConfirmation("published")}
                 icon={
                   <CheckCircle2
                     size={15}
@@ -1518,55 +1522,6 @@ export function ArticleEditorWorkspace({
         ) : null}
       </div>
 
-      {/* Modal 1: Request Changes Note */}
-      <Modal
-        open={changesModalOpen}
-        onOpenChange={setChangesModalOpen}
-        title="طلب تعديلات من الكاتب"
-        description="تُضاف هذه الملاحظة في سجل المراجعة وتُعاد المادة إلى حالة «يتطلّب تعديلات»."
-        size="md"
-        footer={
-          <div className="flex justify-end gap-2">
-            <Button
-              type="button"
-              variant="secondary"
-              size="studio"
-              onClick={() => setChangesModalOpen(false)}
-            >
-              إلغاء
-            </Button>
-            <Button
-              type="button"
-              variant="primary"
-              size="studio"
-              loading={workflowBusy}
-              disabled={changesNote.trim().length < 5}
-              onClick={() =>
-                handleTransition("changes_requested", {
-                  reviewNote: changesNote.trim(),
-                })
-              }
-            >
-              إرسال طلب التعديلات
-            </Button>
-          </div>
-        }
-      >
-        <FormField
-          htmlFor="changes-note-textarea"
-          label="تفاصيل التعديل المطلوب (5 أحرف على الأقل)"
-        >
-          <Textarea
-            id="changes-note-textarea"
-            density="studio"
-            rows={4}
-            value={changesNote}
-            onChange={(e) => setChangesNote(e.target.value)}
-            placeholder="وضّح التعديلات المطلوبة في البنية أو المصادر أو الصياغة..."
-          />
-        </FormField>
-      </Modal>
-
       {/* Modal 2: Schedule Publish Date */}
       <Modal
         open={scheduleModalOpen}
@@ -1589,7 +1544,7 @@ export function ArticleEditorWorkspace({
               variant="primary"
               size="studio"
               loading={workflowBusy}
-              disabled={!scheduleDatetime || !checklist.canPublish}
+              disabled={!scheduleDatetime || !checklist.canPublish || reviewPin.length !== 8}
               disabledReason={
                 !checklist.canPublish
                   ? "أكمل بنود بوابة الجودة في تبويب «المراجعة والنسخ» أولاً."
@@ -1598,6 +1553,7 @@ export function ArticleEditorWorkspace({
               onClick={() =>
                 handleTransition("scheduled", {
                   scheduledAt: new Date(scheduleDatetime).toISOString(),
+                  reviewPin,
                 })
               }
             >
@@ -1623,6 +1579,11 @@ export function ArticleEditorWorkspace({
               value={scheduleDatetime}
               onChange={(e) => setScheduleDatetime(e.target.value)}
             />
+          </FormField>
+          <FormField htmlFor="schedule-review-pin" label="رمز المراجعة">
+            <Input id="schedule-review-pin" type="password" inputMode="numeric" maxLength={8}
+              density="studio" value={reviewPin} onChange={(event) => setReviewPin(event.target.value)} />
+            <Link href="/studio/review/setup" className="underline">إعداد رمز المراجعة</Link>
           </FormField>
         </div>
       </Modal>
@@ -1662,13 +1623,13 @@ export function ArticleEditorWorkspace({
                 variant="primary"
                 size="studio"
                 loading={workflowBusy}
-                disabled={!checklist.canPublish}
+                disabled={!checklist.canPublish || reviewPin.length !== 8}
                 disabledReason={
                   !checklist.canPublish
                     ? "النشر محجوب حتى تكتمل البنود الإلزامية في القائمة."
                     : undefined
                 }
-                onClick={() => handleTransition("published")}
+                onClick={() => handleTransition("published", { reviewPin })}
               >
                 تأكيد النشر الآن
               </Button>
@@ -1677,6 +1638,11 @@ export function ArticleEditorWorkspace({
         }
       >
         <div className="space-y-3">
+          <FormField htmlFor="publish-review-pin" label="رمز المراجعة">
+            <Input id="publish-review-pin" type="password" inputMode="numeric" maxLength={8}
+              density="studio" value={reviewPin} onChange={(event) => setReviewPin(event.target.value)} />
+            <Link href="/studio/review/setup" className="underline">إعداد رمز المراجعة</Link>
+          </FormField>
           {!checklist.canPublish ? (
             <div
               role="alert"

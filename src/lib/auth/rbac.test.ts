@@ -128,12 +128,20 @@ describe("RBAC matrix enforcement", () => {
     assert.equal(canTransitionArticle(media, "draft", "in_review"), false);
     assert.equal(canReviewFacts(media), false);
 
-    // editor: can edit non-archived, publish/schedule, review facts, view analytics; CANNOT archive/unpublish/frontpage/taxonomy/users
+    // Editors can prepare and submit a draft for review.
     assert.equal(canEditArticle(editor, "other", "draft"), true);
     assert.equal(canEditArticle(editor, "other", "archived"), false);
-    assert.equal(canPublishOrSchedule(editor), true);
-    assert.equal(canTransitionArticle(editor, "ready", "published"), true);
-    assert.equal(canTransitionArticle(editor, "ready", "scheduled"), true);
+    assert.equal(canTransitionArticle(editor, "draft", "in_review"), true);
+    for (const profile of [editor, admin]) {
+      assert.equal(canPublishOrSchedule(profile), false);
+      assert.equal(canTransitionArticle(profile, "ready", "published"), false);
+      assert.equal(canTransitionArticle(profile, "ready", "scheduled"), false);
+      assert.equal(canTransitionArticle(profile, "in_review", "changes_requested"), false);
+    }
+    assert.equal(canPublishOrSchedule(chief), true);
+    assert.equal(canTransitionArticle(chief, "ready", "published"), true);
+    assert.equal(canTransitionArticle(chief, "ready", "scheduled"), true);
+    assert.equal(canTransitionArticle(chief, "in_review", "changes_requested"), true);
     assert.equal(canTransitionArticle(editor, "published", "draft"), false);
     assert.equal(canTransitionArticle(editor, "ready", "archived"), false);
     assert.equal(canArchiveOrUnpublish(editor), false);

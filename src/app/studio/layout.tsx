@@ -13,7 +13,7 @@ export const metadata: Metadata = {
 export default function StudioLayout({ children }: { children: ReactNode }) {
   return (
     <Suspense fallback={<StudioLoadingFallback />}>
-      <StudioSessionGate>{children}</StudioSessionGate>
+      <StudioSessionGate firebaseEnabled={process.env.RAWABET_FIREBASE_ENROLLMENT === "1"}>{children}</StudioSessionGate>
     </Suspense>
   );
 }

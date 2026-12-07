@@ -979,6 +979,85 @@ export type Database = {
       }
     }
     Functions: {
+      open_article_editing_copy: { Args: { target_id: string }; Returns: string | null };
+      get_original_article_for_copy: { Args: { copy_id: string }; Returns: string | null };
+      reset_review_pin: { Args: { actor_id: string; digest: string }; Returns: boolean };
+      publish_due_approved_articles: {
+        Args: never;
+        Returns: { article_id: string; article_slug: string; section_slugs: string[] }[];
+      };
+      link_existing_firebase_admin: {
+        Args: { admin_id: string; confirmed_email: string; firebase_issuer: string };
+        Returns: boolean;
+      };
+      complete_firebase_invitation_registration: {
+        Args: { invitation_digest: string; registration_lease: string; member_name: string };
+        Returns: boolean;
+      };
+      record_firebase_membership: { Args: { firebase_id: string; confirmed_email: string }; Returns: string | null };
+      list_firebase_memberships: {
+        Args: { admin_id: string };
+        Returns: { firebase_uid: string; email: string; display_name: string; verified_at: string }[];
+      };
+      decide_firebase_membership: {
+        Args: { admin_id: string; firebase_id: string; assigned_role: Database["public"]["Enums"]["user_role"] | null; firebase_issuer: string };
+        Returns: boolean;
+      };
+      open_firebase_editorial_session: { Args: { actor_id: string; digest: string }; Returns: boolean }
+      check_firebase_editorial_session: {
+        Args: { digest: string; active_interaction: boolean }
+        Returns: string | null
+      }
+      close_firebase_editorial_session: { Args: { digest: string }; Returns: undefined }
+      issue_firebase_invitation: {
+        Args: { admin_id: string; invited_email: string; invitation_digest: string; member_name?: string }
+        Returns: boolean
+      }
+      reserve_firebase_invitation: {
+        Args: { invitation_digest: string }
+        Returns: { firebase_uid: string; email: string; lease: string; suggested_name: string | null }[]
+      }
+      complete_firebase_invitation: {
+        Args: { invitation_digest: string; registration_lease: string }
+        Returns: boolean
+      }
+      release_firebase_invitation: {
+        Args: { invitation_digest: string; registration_lease: string }
+        Returns: undefined
+      }
+      create_editorial_invitation: {
+        Args: { admin_id: string; invited_email: string; invitation_digest: string }
+        Returns: boolean
+      }
+      find_editorial_invitation: { Args: { invitation_digest: string }; Returns: string | null }
+      submit_editorial_request: { Args: { account_id: string; invitation_digest: string }; Returns: string }
+      list_editorial_requests: {
+        Args: { admin_id: string }
+        Returns: { profile_id: string; email: string; full_name: string; requested_at: string }[]
+      }
+      decide_editorial_request: {
+        Args: { admin_id: string; target_id: string; assigned_role: Database["public"]["Enums"]["user_role"] | null }
+        Returns: boolean
+      }
+      return_article_from_review: {
+        Args: { actor_id: string; target_article_id: string; expected_version: number; review_comment: string }
+        Returns: boolean
+      }
+      read_review_pin_digest: { Args: { actor_id: string }; Returns: string | null }
+      approve_article_publication: {
+        Args: {
+          actor_id: string; verified_digest: string; article_id: string; expected_version: number;
+          target_status: "published" | "scheduled"; publish_at: string | null
+        }
+        Returns: {
+          id: string; status: Database["public"]["Enums"]["article_status"]; version: number;
+          published_at: string | null; scheduled_at: string | null
+        }[]
+      }
+      initialize_review_pin: {
+        Args: { actor_id: string; digest: string }
+        Returns: boolean
+      }
       article_trash_has_media: {
         Args: { media_ids: string[] }
         Returns: boolean

@@ -44,7 +44,6 @@ const WRITER_EDITABLE_STATUSES = new Set<ArticleStatus>([
 const WRITER_TARGET_STATUSES = new Set<ArticleStatus>([
   "pitch",
   "draft",
-  "changes_requested",
   "in_review",
 ]);
 
@@ -125,6 +124,16 @@ export function canTransitionArticle(
 ): boolean {
   if (!canAccessStudio(profile)) return false;
 
+  if (
+    toStatus === "published" ||
+    toStatus === "scheduled" ||
+    toStatus === "ready" ||
+    toStatus === "changes_requested" ||
+    (fromStatus === "scheduled" && toStatus !== "archived")
+  ) {
+    return canPublishOrSchedule(profile);
+  }
+
   if (profile.role === "admin" || profile.role === "editor_in_chief") {
     return true;
   }
@@ -133,7 +142,7 @@ export function canTransitionArticle(
     if (fromStatus === "archived" || toStatus === "archived") {
       return false;
     }
-    if (fromStatus === "published" && toStatus !== "published") {
+    if (fromStatus === "published") {
       return false;
     }
     return true;
@@ -153,12 +162,7 @@ export function canTransitionArticle(
 export function canPublishOrSchedule(
   profile: EditorialProfile | null | undefined
 ): boolean {
-  if (!canAccessStudio(profile)) return false;
-  return (
-    profile.role === "admin" ||
-    profile.role === "editor_in_chief" ||
-    profile.role === "editor"
-  );
+  return canAccessStudio(profile) && profile.role === "editor_in_chief";
 }
 
 export function canArchiveOrUnpublish(

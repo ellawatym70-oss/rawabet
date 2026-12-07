@@ -1,4 +1,4 @@
-import { canAccessArticleTrash, canCreateArticle, canUploadMedia, canViewAnalytics, type EditorialProfile } from "@/lib/auth/rbac";
+import { canAccessArticleTrash, canCreateArticle, canManageUsers, canUploadMedia, canViewAnalytics, type EditorialProfile } from "@/lib/auth/rbac";
 import { loadOverview } from "./views/overview";
 import { loadAnalytics } from "./views/analytics";
 import { loadArticleList } from "./views/article-list";
@@ -9,6 +9,7 @@ import { loadMedia } from "./views/media";
 import { loadSettings } from "./views/settings";
 import { loadTaxonomy } from "./views/taxonomy";
 import { loadTeam } from "./views/team";
+import { loadTeamRequests } from "./views/team-requests";
 
 const managesEditorial = (profile: EditorialProfile) =>
   profile.role === "admin" || profile.role === "editor_in_chief";
@@ -24,6 +25,7 @@ export const studioViews = {
   settings: { load: loadSettings, allows: managesEditorial },
   taxonomy: { load: loadTaxonomy, allows: managesEditorial },
   team: { load: loadTeam, allows: managesEditorial },
+  "team-requests": { load: loadTeamRequests, allows: canManageUsers },
 } satisfies Record<string, {
   load: (profile: EditorialProfile, params: URLSearchParams) => Promise<unknown>;
   allows?: (profile: EditorialProfile) => boolean;

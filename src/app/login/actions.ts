@@ -10,6 +10,8 @@ import { createClient } from "@/lib/supabase/server";
 
 export interface LoginActionState {
   error?: string;
+  notice?: string;
+  firebase?: { proof: string; destination: string };
 }
 
 const loginSchema = z.object({
@@ -51,6 +53,25 @@ export async function loginAction(
     return { error: "تسجيل الدخول غير متاح مؤقتًا. حاول مجددًا بعد قليل." };
   }
 
+  if (process.env.RAWABET_FIREBASE_ENROLLMENT === "1" &&
+      (formData.get("provider") === "firebase" || process.env.RAWABET_ALLOW_LEGACY_STUDIO_LOGIN !== "1")) {
+    const [{ verifyFirebaseMembership }, { openEditorialTabSession }] = await Promise.all([
+      import("@/lib/auth/firebase-editorial-enrollment"),
+      import("@/lib/auth/firebase-editorial-session"),
+    ]);
+    const resend = formData.get("decision") === "resend";
+    const status = await verifyFirebaseMembership(parsed.data.email, parsed.data.password, resend);
+    if (status === "pending") return { notice: "طلبك قيد المراجعة. يمكنك الدخول بعد اعتماد مدير النظام." };
+    if (status === "rejected") return { notice: "تم رفض الطلب. تواصل مع مدير النظام." };
+    if (status === "verification_sent") return { notice: "تم إرسال رابط تأكيد جديد." };
+    if (status === "verification_required") return { notice: "أكد بريدك أولًا، أو اطلب رابط تأكيد جديد." };
+    if (typeof status === "object") {
+      const proof = await openEditorialTabSession(status.profileId);
+      const next = safeRedirectPath(parsed.data.next, "/studio");
+      if (proof) return { firebase: { proof, destination: next.startsWith("/studio/") ? next : "/studio" } };
+    }
+    return { error: "تعذّر دخول غرفة التحرير. تحقق من البريد وكلمة المرور وحاول مجددًا." };
+  }
   const supabase = await createClient();
   const { error } = await supabase.auth.signInWithPassword({
     email: parsed.data.email,

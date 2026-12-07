@@ -6,6 +6,7 @@ import { canManageDemoContent, canManageUsers } from "@/lib/auth/rbac";
 import { getCurrentEditorialUser } from "@/lib/auth/session";
 import { revalidateEditorialContent } from "@/lib/cache/tags";
 import { purgeDemoContent, seedDemoContent, type DemoContentActionResult } from "@/lib/editorial/demo-content";
+import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 
 const settingsSchema = z.object({
@@ -113,7 +114,8 @@ async function runDemoAction(operation: typeof seedDemoContent): Promise<DemoCon
   }
 
   try {
-    return await operation(await createClient(), actor.id);
+    const client = operation === seedDemoContent ? createAdminClient() : await createClient();
+    return await operation(client, actor.id);
   } finally {
     // Either operation can write some data before returning an error.
     refreshDemoViews();

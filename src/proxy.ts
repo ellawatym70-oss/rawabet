@@ -2,6 +2,7 @@ import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 import { safeRedirectPath } from "@/lib/auth/rbac";
 import { getPublicSupabaseEnv, isSupabaseConfigured } from "@/lib/env";
+import { getSectionByUrlSlug } from "@/lib/format/arabic";
 import type { Database } from "@/types/database";
 
 function isStudioPath(pathname: string): boolean {
@@ -68,6 +69,18 @@ export async function proxy(request: NextRequest) {
     data: { user },
   } = await supabase.auth.getUser();
 
+  const isDocument = request.headers.get("sec-fetch-dest") === "document";
+  if (!search && request.method === "GET" && isDocument) {
+    const section = /^\/sections\/([^/]+)$/.exec(pathname)?.[1];
+    const descriptor = section ? getSectionByUrlSlug(section) : null;
+    const viewPath = pathname === "/"
+      ? "/api/public/views/frontpage"
+      : descriptor ? `/api/public/views/section?slug=${descriptor.urlSlug}` : null;
+    if (viewPath) {
+      response.headers.append("Link", `<${viewPath}>; rel=preload; as=fetch; crossorigin=anonymous`);
+    }
+  }
+
   const articleMatch = /^\/articles\/([^/]+)$/.exec(pathname);
   if (articleMatch?.[1]) {
     let decodedSlug = articleMatch[1];
@@ -112,19 +125,19 @@ export async function proxy(request: NextRequest) {
       response.cookies.getAll().forEach((cookie) => missing.cookies.set(cookie));
       return missing;
     }
-    if (published && request.headers.get("sec-fetch-dest") === "document") {
+    if (published && isDocument) {
       const dataPath = `/api/public/articles/${encodeURIComponent(decodedSlug)}`;
       response.headers.append("Link", `<${dataPath}>; rel=preload; as=fetch; crossorigin=anonymous`);
     }
   }
 
-  if (studioRequested && !user) {
+  if (studioRequested && !user && process.env.RAWABET_FIREBASE_ENROLLMENT !== "1") {
     const loginUrl = new URL("/login", request.url);
     loginUrl.searchParams.set("next", `${pathname}${search}`);
     return redirectWithCookies(loginUrl, response);
   }
 
-  if (loginRequested && user) {
+  if (loginRequested && user && process.env.RAWABET_FIREBASE_ENROLLMENT !== "1") {
     const nextParam = request.nextUrl.searchParams.get("next");
     const destination = safeRedirectPath(nextParam, "/studio");
     return redirectWithCookies(new URL(destination, request.url), response);

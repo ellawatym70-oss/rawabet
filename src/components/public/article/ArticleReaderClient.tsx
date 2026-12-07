@@ -41,7 +41,7 @@ export function ArticleReaderClient() {
   );
 }
 
-function ArticleReader({ article, numeralStyle }: ArticleResponse) {
+export function ArticleReader({ article, numeralStyle, preview = false }: ArticleResponse & { preview?: boolean }) {
   const chapters = extractChapterOutline(article.contentJson);
   const showProgressBar = ["investigation", "story", "data_report"].includes(article.type);
   const datelinePrefix =
@@ -51,7 +51,7 @@ function ArticleReader({ article, numeralStyle }: ArticleResponse) {
 
   return (
     <>
-      {showProgressBar ? <ReadingProgressBar /> : null}
+      {showProgressBar && !preview ? <ReadingProgressBar /> : null}
 
       <article
         className="mx-auto w-full overflow-x-clip px-4 py-8 md:px-6 md:py-12"
@@ -62,6 +62,7 @@ function ArticleReader({ article, numeralStyle }: ArticleResponse) {
             article={article}
             chapters={chapters}
             numeralStyle={numeralStyle}
+            preview={preview}
           />
 
           <PublicArticleBody

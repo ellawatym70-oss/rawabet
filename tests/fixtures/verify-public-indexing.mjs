@@ -30,6 +30,11 @@ export async function verifyPublicIndexing(origin, samples, draftSlug) {
     assert.ok(html.includes(`<meta name="twitter:card" content="${twitterCard}"`), `Twitter Card for ${type}`);
     if (type === "data_report") {
       assert.ok(html.includes(`<meta property="og:image" content="${origin}/demo/cover-data.png"`));
+      const coverHint = (html.match(/<link\b[^>]*>/gi) ?? []).find((link) =>
+        /rel="preload"/.test(link) && /as="image"/.test(link) && /cover-data\.png/.test(link));
+      assert.ok(coverHint, "The published report document preloads its responsive cover");
+      assert.match(coverHint, /imagesrcset=/i);
+      assert.match(coverHint, /imagesizes=/i);
     }
 
     const scripts = [...html.matchAll(/<script\b[^>]*type="application\/ld\+json"[^>]*>([\s\S]*?)<\/script>/g)];

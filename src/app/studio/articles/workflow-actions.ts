@@ -5,13 +5,13 @@ import { z } from "zod";
 import {
   canArchiveOrUnpublish,
   canEditArticle,
-  canPublishOrSchedule,
   canRecordPublicCorrection,
   canReviewFacts,
   canTransitionArticle,
   type ArticleStatus,
 } from "@/lib/auth/rbac";
 import { getCurrentEditorialUser } from "@/lib/auth/session";
+import { verifyReviewAuthorization } from "@/lib/auth/review-authorization";
 import { revalidateEditorialContent } from "@/lib/cache/tags";
 import {
   calculateReadingTimeMinutes,
@@ -44,6 +44,7 @@ const transitionSchema = z.object({
   nextStatus: articleStatusSchema,
   reviewNote: z.string().trim().max(2000).optional(),
   scheduledAt: z.string().trim().optional(),
+  reviewPin: z.string().max(8).optional(),
 });
 
 export interface WorkflowActionResult {
@@ -55,6 +56,7 @@ export interface WorkflowActionResult {
     | "NOT_FOUND"
     | "CONFLICT"
     | "QUALITY_GATE"
+    | "REVIEW_PIN"
     | "ERROR";
   error?: string;
   currentVersion?: number;
@@ -125,7 +127,7 @@ export async function transitionArticleStatusAction(
     };
   }
 
-  const { articleId, expectedVersion, nextStatus, reviewNote, scheduledAt } =
+  const { articleId, expectedVersion, nextStatus, scheduledAt } =
     parsed.data;
 
   const supabase = await createClient();
@@ -194,14 +196,11 @@ export async function transitionArticleStatusAction(
     };
   }
 
-  if (
-    nextStatus === "changes_requested" &&
-    (!reviewNote || reviewNote.trim().length < 3)
-  ) {
+  if (nextStatus === "changes_requested") {
     return {
       ok: false,
-      code: "VALIDATION",
-      error: "يرجى كتابة ملاحظة توضيحية للكاتب عند طلب التعديل.",
+      code: "FORBIDDEN",
+      error: "افتح المادة في قسم «قيد المراجعة» لإرجاعها مع تعليق.",
     };
   }
 
@@ -219,13 +218,6 @@ export async function transitionArticleStatusAction(
 
   let resolvedScheduledAt: string | null = null;
   if (nextStatus === "scheduled") {
-    if (!canPublishOrSchedule(profile)) {
-      return {
-        ok: false,
-        code: "FORBIDDEN",
-        error: "لا تملك صلاحية جدولة النشر.",
-      };
-    }
     const parsedTime = scheduledAt ? Date.parse(scheduledAt) : Number.NaN;
     if (!Number.isFinite(parsedTime) || parsedTime <= Date.now()) {
       return {
@@ -335,30 +327,40 @@ export async function transitionArticleStatusAction(
     }
   }
 
-  const nextPublishedAt =
-    nextStatus === "published"
-      ? (existing.published_at ?? new Date().toISOString())
-      : existing.published_at;
-
-  const { data: updated, error: updateErr } = await supabase
-    .from("articles")
-    .update({
-      status: nextStatus,
-      published_at: nextPublishedAt,
-      scheduled_at: resolvedScheduledAt,
-      version: expectedVersion + 1,
-    })
-    .eq("id", existing.id)
-    .eq("version", expectedVersion)
-    .select("id, status, version, published_at, scheduled_at")
-    .maybeSingle();
+  let originalEditionSlug: string | null = null;
+  const { data: updated, error: updateErr } = await (async () => {
+    if (nextStatus === "published" || nextStatus === "scheduled") {
+      const authorization = await verifyReviewAuthorization(profile, parsed.data.reviewPin);
+      if (!authorization.ok) {
+        return { data: null, error: { code: "REVIEW_PIN", message: authorization.error } };
+      }
+      const approved = await authorization.admin.rpc("approve_article_publication", {
+        actor_id: profile.id,
+        verified_digest: authorization.digest,
+        article_id: existing.id,
+        expected_version: expectedVersion,
+        target_status: nextStatus,
+        publish_at: resolvedScheduledAt,
+      }).maybeSingle();
+      if (approved.data && nextStatus === "published" && existing.slug.startsWith("revision-")) {
+        originalEditionSlug = (await authorization.admin.rpc("get_original_article_for_copy", { copy_id: existing.id })).data;
+      }
+      return approved;
+    }
+    return supabase.from("articles")
+      .update({ status: nextStatus, scheduled_at: null, version: expectedVersion + 1 })
+      .eq("id", existing.id)
+      .eq("version", expectedVersion)
+      .select("id, status, version, published_at, scheduled_at")
+      .maybeSingle();
+  })();
 
   if (updateErr || !updated) {
     if (updateErr) {
       return {
         ok: false,
-        code: updateErr.code === "40001" ? "CONFLICT" : "ERROR",
-        error: updateErr.message || "تعذّر تحديث حالة المادة.",
+        code: updateErr.code === "REVIEW_PIN" ? "REVIEW_PIN" : updateErr.code === "40001" ? "CONFLICT" : "ERROR",
+        error: updateErr.code === "REVIEW_PIN" ? updateErr.message : "تعذّر تحديث حالة المادة.",
       };
     }
     return {
@@ -398,29 +400,6 @@ export async function transitionArticleStatusAction(
     }
   }
 
-  let createdNote: ReviewNoteItem | undefined;
-  if (nextStatus === "changes_requested" && reviewNote?.trim()) {
-    const { data: noteRow } = await supabase
-      .from("review_notes")
-      .insert({
-        article_id: existing.id,
-        author_id: profile.id,
-        body: reviewNote.trim(),
-        status: "open",
-      })
-      .select(
-        "id, author_id, block_id, body, status, resolved_by, resolved_at, created_at"
-      )
-      .maybeSingle();
-
-    if (noteRow) {
-      createdNote = {
-        ...noteRow,
-        author_name: profile.full_name,
-      };
-    }
-  }
-
   const logAction =
     nextStatus === "published"
       ? "published"
@@ -439,7 +418,7 @@ export async function transitionArticleStatusAction(
 
   if (existing.status === "published" || nextStatus === "published") {
     revalidateEditorialContent({
-      slug: existing.slug,
+      slug: originalEditionSlug ?? existing.slug,
       axisSlugs,
       affectsFrontpage: true,
       affectsArticlesList: true,
@@ -457,7 +436,6 @@ export async function transitionArticleStatusAction(
     publishedAt: updated.published_at,
     scheduledAt: updated.scheduled_at,
     revision: insertedRevision,
-    note: createdNote,
   };
 }
 

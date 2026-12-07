@@ -8,6 +8,7 @@ interface BrowserDataProps<T> {
   loading: ReactNode;
   loginHref?: string;
   refreshOnFocus?: boolean;
+  keepDataOnNetworkError?: boolean;
   useInitialPreload?: boolean;
   children: (data: T) => ReactNode;
 }
@@ -22,7 +23,9 @@ export function BrowserData<T>(props: BrowserDataProps<T>) {
   return <BrowserRequest key={props.url} {...props} />;
 }
 
-function BrowserRequest<T>({ url, loading, loginHref, refreshOnFocus, useInitialPreload, children }: BrowserDataProps<T>) {
+function BrowserRequest<T>({
+  url, loading, loginHref, refreshOnFocus, keepDataOnNetworkError, useInitialPreload, children,
+}: BrowserDataProps<T>) {
   const [attempt, setAttempt] = useState(0);
   const refresh = useCallback(() => setAttempt((previous) => previous + 1), []);
   const [state, setState] = useState<
@@ -45,8 +48,8 @@ function BrowserRequest<T>({ url, loading, loginHref, refreshOnFocus, useInitial
       try {
         const response = await fetch(url, {
           signal: controller.signal,
-          // The article response is no-store. Using default mode lets the
-          // first fetch consume the document's matching preload.
+          // Public data responses are no-store. Default mode lets the first
+          // fetch reuse the document's matching preload.
           cache: useInitialPreload && attempt === 0 ? "default" : "no-store",
         });
         if (!response.ok) {
@@ -56,12 +59,16 @@ function BrowserRequest<T>({ url, loading, loginHref, refreshOnFocus, useInitial
         const data = (await response.json()) as T;
         if (!controller.signal.aborted) setState({ status: "ready", data });
       } catch {
-        if (!controller.signal.aborted) setState({ status: "error" });
+        if (!controller.signal.aborted) {
+          setState((previous) =>
+            keepDataOnNetworkError && previous.status === "ready" ? previous : { status: "error" },
+          );
+        }
       }
     }
     void load();
     return () => controller.abort();
-  }, [url, attempt, useInitialPreload]);
+  }, [url, attempt, keepDataOnNetworkError, useInitialPreload]);
 
   if (state.status === "ready") {
     return <RefreshBrowserData.Provider value={refresh}>{children(state.data)}</RefreshBrowserData.Provider>;

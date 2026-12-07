@@ -21,6 +21,8 @@ import {
   type NumeralStyle,
 } from "@/lib/format/arabic";
 import {
+  ARTICLE_COVER_SIZES,
+  canOptimizeArticleCover,
   sanitizeExternalHref,
   type ChapterOutlineItem,
 } from "@/lib/public/article-helpers";
@@ -134,8 +136,8 @@ function CoverImageFigure({
 }) {
   if (!article.coverMedia) return null;
   const { url, altText, caption, credit, focalX, focalY } = article.coverMedia;
-  const isOptimizedHost =
-    url.startsWith("/") || url.includes(".supabase.co/");
+  const isOptimizedHost = canOptimizeArticleCover(url);
+  const preloadedFromDocument = article.type === "data_report" && isOptimizedHost;
 
   return (
     <figure
@@ -150,11 +152,13 @@ function CoverImageFigure({
           src={url}
           alt={altText}
           fill
-          priority
+          preload={!preloadedFromDocument}
+          loading={preloadedFromDocument ? "eager" : undefined}
+          fetchPriority={preloadedFromDocument ? "high" : undefined}
           sizes={
             wide
               ? "(width < 48rem) calc(100vw - 2rem), min(920px, calc(100vw - 3rem))"
-              : "(width < 48rem) min(680px, calc(100vw - 2rem)), 680px"
+              : ARTICLE_COVER_SIZES
           }
           unoptimized={!isOptimizedHost}
           className="object-cover"
@@ -251,10 +255,12 @@ export function ArticleTemplateHeader({
   article,
   chapters,
   numeralStyle,
+  preview = false,
 }: {
   article: PublicArticleDetail;
   chapters: ChapterOutlineItem[];
   numeralStyle: NumeralStyle;
+  preview?: boolean;
 }) {
   const section = getSectionByType(article.type);
   const td = article.typeData;
@@ -262,7 +268,7 @@ export function ArticleTemplateHeader({
     ? td.highlights.filter((h) => typeof h === "string" && h.trim().length > 0)
     : [];
 
-  const controlsBlock = (
+  const controlsBlock = preview ? null : (
     <div className="mx-auto w-full max-w-[var(--measure-article-max)]">
       <ReaderControls
         slug={article.slug}

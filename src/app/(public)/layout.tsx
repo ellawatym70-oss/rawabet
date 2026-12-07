@@ -9,7 +9,7 @@ export default function PublicLayout({ children }: { children: ReactNode }) {
     <div className="flex min-h-dvh flex-col bg-surface-canvas text-ink-primary">
       <PublicChrome>
         <PublicHeader />
-        <main className="flex-1">
+        <main className="flex-1" style={{ minBlockSize: "calc(100svh - var(--nav-height))" }}>
           <Suspense fallback={null}><PublicHistoryControls /></Suspense>
           {children}
         </main>

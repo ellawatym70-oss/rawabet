@@ -4,6 +4,7 @@ import Link from "next/link";
 import { BrandMark } from "@/components/brand/BrandMark";
 import { ThemeToggle } from "@/components/theme/ThemeToggle";
 import { LoginFormContainer } from "./LoginFormContainer";
+import { allowsLegacyEditorialLogin, isFirebaseEnrollmentEnabled } from "@/lib/auth/firebase-editorial-enrollment";
 
 export const metadata: Metadata = {
   title: "دخول فريق التحرير",
@@ -61,7 +62,7 @@ export default function LoginPage() {
               </div>
             }
           >
-            <LoginFormContainer />
+            <LoginFormContainer firebaseEnabled={isFirebaseEnrollmentEnabled()} legacyAllowed={allowsLegacyEditorialLogin()} />
           </Suspense>
         </section>
       </main>

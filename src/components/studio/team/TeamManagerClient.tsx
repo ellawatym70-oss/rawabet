@@ -3,6 +3,7 @@
 import { useRefreshBrowserData } from "@/components/ui/BrowserData";
 
 import { useState } from "react";
+import Link from "next/link";
 import { Pencil, ShieldCheck, UserPlus } from "lucide-react";
 import {
   createTeamMemberAction,
@@ -35,12 +36,14 @@ export interface TeamManagerClientProps {
   currentUserId: string;
   canManage: boolean;
   members: TeamMemberRow[];
+  firebaseEnrollment?: boolean;
 }
 
 export function TeamManagerClient({
   currentUserId,
   canManage,
   members,
+  firebaseEnrollment = false,
 }: TeamManagerClientProps) {
   const refresh = useRefreshBrowserData();
   const { pushToast } = useToast();
@@ -228,15 +231,18 @@ export function TeamManagerClient({
         </div>
 
         {canManage ? (
-          <Button
-            type="button"
-            variant="primary"
-            size="studio"
-            onClick={() => setCreateOpen(true)}
-            icon={<UserPlus size={15} strokeWidth={1.75} aria-hidden="true" />}
-          >
-            إضافة عضو جديد
-          </Button>
+          <div className="flex flex-wrap items-center gap-[var(--space-4)]">
+            <Link href="/studio/team/requests" className="text-[length:var(--text-ui-studio)] underline">طلبات الانضمام</Link>
+            {!firebaseEnrollment && <Button
+              type="button"
+              variant="primary"
+              size="studio"
+              onClick={() => setCreateOpen(true)}
+              icon={<UserPlus size={15} strokeWidth={1.75} aria-hidden="true" />}
+            >
+              إضافة عضو جديد
+            </Button>}
+          </div>
         ) : null}
       </div>
 
