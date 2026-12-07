@@ -66,6 +66,7 @@ try {
     ["verify-article-trash.sql", "article_trash_checks_passed"],
     ["verify-scheduled-publication.sql", "scheduled_publication_checks_passed"],
     ["verify-protected-article-editions.sql", "protected_article_editions_checks_passed"],
+    ["verify-editorial-member-removal.sql", "editorial_member_removal_checks_passed"],
   ]) {
     const sql = await readFile(new URL(`../../supabase/checks/${file}`, import.meta.url), "utf8");
     try {

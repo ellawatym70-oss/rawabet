@@ -9,6 +9,7 @@ import {
   createTeamMemberAction,
   updateTeamMemberAction,
 } from "@/app/studio/team/actions";
+import { removeTeamMemberAction } from "@/app/studio/team/remove-member";
 import { Button } from "@/components/ui/Button";
 import { DataTable, type DataTableColumn } from "@/components/ui/DataTable";
 import { FormField } from "@/components/ui/FormField";
@@ -67,6 +68,8 @@ export function TeamManagerClient({
   const [editCanReviewFacts, setEditCanReviewFacts] = useState(false);
   const [editIsActive, setEditIsActive] = useState(true);
   const [editBio, setEditBio] = useState("");
+  const [removingMember, setRemovingMember] = useState<TeamMemberRow | null>(null);
+  const [removalError, setRemovalError] = useState<string>();
 
   function openEditModal(member: TeamMemberRow) {
     setEditingMember(member);
@@ -142,6 +145,30 @@ export function TeamManagerClient({
     }
   }
 
+  async function handleRemoveMember(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!removingMember || saving) return;
+    const form = event.currentTarget;
+    const password = String(new FormData(form).get("password") ?? "");
+    form.reset();
+    setRemovalError(undefined);
+    setSaving(true);
+    try {
+      const result = await removeTeamMemberAction({ id: removingMember.id, password });
+      if (!result.ok) {
+        setRemovalError(result.error ?? "تعذّرت إزالة العضو.");
+        return;
+      }
+      setRemovingMember(null);
+      pushToast({ message: "تمت إزالة العضو من الفريق.", tone: "calm" });
+      refresh();
+    } catch {
+      setRemovalError("تعذّرت إزالة العضو. تحقق من الاتصال وحاول مجددًا.");
+    } finally {
+      setSaving(false);
+    }
+  }
+
   const columns: DataTableColumn<TeamMemberRow>[] = [
     {
       key: "full_name",
@@ -201,15 +228,25 @@ export function TeamManagerClient({
       header: "إجراء",
       cell: (row) =>
         canManage ? (
-          <Button
-            type="button"
-            variant="secondary"
-            size="compact"
-            onClick={() => openEditModal(row)}
-            icon={<Pencil size={13} strokeWidth={1.5} aria-hidden="true" />}
-          >
-            تعديل
-          </Button>
+          <div className="flex flex-wrap gap-[var(--space-2)]">
+            <Button
+              type="button"
+              variant="secondary"
+              size="compact"
+              onClick={() => openEditModal(row)}
+              icon={<Pencil size={13} strokeWidth={1.5} aria-hidden="true" />}
+            >
+              تعديل
+            </Button>
+            {row.id !== currentUserId && (
+              <Button variant="danger" size="compact" onClick={() => {
+                setRemovalError(undefined);
+                setRemovingMember(row);
+              }}>
+                إزالة
+              </Button>
+            )}
+          </div>
         ) : (
           <span className="text-[length:var(--text-caption)] text-ink-muted">
             للاطلاع
@@ -262,6 +299,30 @@ export function TeamManagerClient({
         emptyTitle="لا أعضاء مسجلين بعد"
         emptyDescription="أضف أول عضو في غرفة التحرير ليتمكّن من العمل داخل روابط."
       />
+
+      <Modal
+        open={removingMember !== null}
+        onOpenChange={(open) => { if (!open && !saving) setRemovingMember(null); }}
+        title={`إزالة ${removingMember?.full_name ?? "العضو"} من الفريق`}
+        description="سيتوقف دخول هذا الحساب إلى غرفة التحرير. تُحفظ مواده وسجل عمله."
+        size="sm"
+        footer={
+          <>
+            <Button disabled={saving} onClick={() => setRemovingMember(null)}>إلغاء</Button>
+            <Button type="submit" form="team-remove-member" variant="danger" destructiveConfirm loading={saving}>
+              تأكيد الإزالة
+            </Button>
+          </>
+        }
+      >
+        <form id="team-remove-member" className="space-y-[var(--space-3)]" onSubmit={handleRemoveMember}>
+          <FormField htmlFor="team-admin-password" label="كلمة مرور حساب مدير النظام الحالي" required>
+            <Input id="team-admin-password" name="password" type="password" autoComplete="current-password"
+              density="studio" maxLength={1024} required disabled={saving} />
+          </FormField>
+          {removalError && <p role="alert" className="text-status-danger">{removalError}</p>}
+        </form>
+      </Modal>
 
       {/* Create Member Modal */}
       <Modal

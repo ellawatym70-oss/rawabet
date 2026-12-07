@@ -190,6 +190,7 @@ export async function updateTeamMemberAction(
     .from("profiles")
     .select("id, role, is_active")
     .eq("id", id)
+    .is("member_removed_at", null)
     .maybeSingle();
 
   if (!targetProfile) {
@@ -218,7 +219,7 @@ export async function updateTeamMemberAction(
   }
 
   const cleanSlug = generateEditorialSlug(slug || full_name);
-  const { error: updErr } = await supabase
+  const { data: updated, error: updErr } = await supabase
     .from("profiles")
     .update({
       full_name,
@@ -228,7 +229,10 @@ export async function updateTeamMemberAction(
       is_active,
       bio,
     })
-    .eq("id", id);
+    .eq("id", id)
+    .is("member_removed_at", null)
+    .select("id")
+    .maybeSingle();
 
   if (updErr) {
     return {
@@ -239,6 +243,7 @@ export async function updateTeamMemberAction(
           : "تعذّر حفظ تعديلات الحساب.",
     };
   }
+  if (!updated) return { ok: false, error: "لم يُعثر على حساب العضو المطلوب." };
 
   await supabase.from("activity_log").insert({
     actor_id: actor.id,

@@ -1,10 +1,10 @@
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
-import { mkdtemp, readFile, rm } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
-import { fixtureReviewPin, getFixtureEditorSession } from "./verify-publication-lifecycle.mjs";
+import { fixtureReviewPin, fixtureStudioActors, getFixtureEditorSession } from "./verify-publication-lifecycle.mjs";
 import { verifyBrowserLayout } from "./verify-browser-layout.mjs";
 
 async function waitFor(condition, description) {
@@ -90,6 +90,40 @@ async function setOffline(tab, offline) {
   await waitFor(() => tab.evaluate(`navigator.onLine === ${!offline}`), "Browser switched network state");
 }
 
+async function verifyTeamRemovalDialog(tab, origin) {
+  const { cookieName, cookieValue } = getFixtureEditorSession(fixtureStudioActors.admin);
+  await tab.command("Network.enable");
+  await tab.command("Network.setCookie", { name: cookieName, value: cookieValue, url: origin, httpOnly: true });
+  const removeButton = `Array.from(document.querySelectorAll('tr button')).find(button => button.textContent.trim() === 'إزالة')`;
+
+  const screenshots = new URL("../../.next/verification-browser-matrix/", import.meta.url);
+  await mkdir(screenshots, { recursive: true });
+  for (const [width, height] of [[390, 844], [768, 1024], [1440, 900]]) {
+    await tab.command("Emulation.setDeviceMetricsOverride", { width, height, deviceScaleFactor: 1, mobile: false });
+    for (const theme of ["light", "dark"]) {
+      await tab.command("Emulation.setEmulatedMedia", { features: [{ name: "prefers-color-scheme", value: theme }] });
+      await tab.command("Page.navigate", { url: origin + "/studio/team" });
+      await waitFor(() => tab.evaluate(`Boolean(${removeButton})`), "Administrator can open the removal dialog");
+      assert.equal(await tab.evaluate(`Array.from(document.querySelectorAll('tr')).some(row =>
+        row.textContent.includes('حسابك') && Array.from(row.querySelectorAll('button')).some(button => button.textContent.trim() === 'إزالة'))`), false);
+      await tab.evaluate(`${removeButton}.click()`);
+      await waitFor(() => tab.evaluate(`document.querySelector('[role="dialog"] input[type="password"]')?.required`), "Removal requires the current administrator password");
+      await waitFor(() => tab.evaluate(`document.documentElement.dataset.theme === '${theme}'`), `Removal dialog uses ${theme} theme`);
+      assert.ok(await tab.evaluate(`(() => {
+        const dialog = document.querySelector('[role="dialog"]');
+        const bounds = dialog.getBoundingClientRect();
+        return dialog.dir === 'rtl' && bounds.left >= 0 && bounds.right <= innerWidth && dialog.scrollWidth <= dialog.clientWidth + 1;
+      })()`), `Removal dialog fits the ${width}px viewport in ${theme} mode`);
+      const { data } = await tab.command("Page.captureScreenshot", { format: "png", captureBeyondViewport: false });
+      await writeFile(new URL(`remove-team-member-${width}-${theme}.png`, screenshots), Buffer.from(data, "base64"));
+    }
+  }
+  await tab.command("Input.dispatchKeyEvent", { type: "keyDown", key: "Escape", code: "Escape", windowsVirtualKeyCode: 27 });
+  await tab.command("Input.dispatchKeyEvent", { type: "keyUp", key: "Escape", code: "Escape", windowsVirtualKeyCode: 27 });
+  await waitFor(() => tab.evaluate(`!document.querySelector('[role="dialog"]')`), "Escape cancels the removal");
+  console.log("Verified team removal password dialog in three viewport widths and both themes, including cancellation and self-removal safeguards.");
+}
+
 export async function verifyEditorContinuity(origin, fixture, browserPath, publicSamples) {
   assert.equal(new URL(origin).hostname, "127.0.0.1", "Only run against the local fixture");
   const temporaryRoot = resolve(tmpdir());
@@ -129,6 +163,12 @@ export async function verifyEditorContinuity(origin, fixture, browserPath, publi
     await review.evaluate("history.back()");
     await waitFor(() => review.evaluate(pageHas("فتح قسم المراجعة")), "Returning to the review room requires the PIN again");
     console.log("Verified that returning to the review room in the browser requires the PIN again.");
+
+    if (process.env.RAWABET_TEST_LAYOUT === "1") {
+      const team = await openTab(debugOrigin);
+      tabs.push(team);
+      await verifyTeamRemovalDialog(team, origin);
+    }
 
     const readBackup = (tab) => tab.evaluate(`JSON.parse(localStorage.getItem(${JSON.stringify(backupKey)}))`);
     const initial = fixture.state();

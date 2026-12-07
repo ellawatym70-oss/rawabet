@@ -694,6 +694,7 @@ export type Database = {
           full_name: string
           id: string
           is_active: boolean
+          member_removed_at: string | null
           role: Database["public"]["Enums"]["user_role"]
           slug: string
           updated_at: string
@@ -707,6 +708,7 @@ export type Database = {
           full_name?: string
           id: string
           is_active?: boolean
+          member_removed_at?: string | null
           role?: Database["public"]["Enums"]["user_role"]
           slug: string
           updated_at?: string
@@ -720,6 +722,7 @@ export type Database = {
           full_name?: string
           id?: string
           is_active?: boolean
+          member_removed_at?: string | null
           role?: Database["public"]["Enums"]["user_role"]
           slug?: string
           updated_at?: string
@@ -979,6 +982,10 @@ export type Database = {
       }
     }
     Functions: {
+      remove_editorial_member: {
+        Args: { actor_id: string; member_id: string }
+        Returns: boolean
+      }
       open_article_editing_copy: { Args: { target_id: string }; Returns: string | null };
       get_original_article_for_copy: { Args: { copy_id: string }; Returns: string | null };
       reset_review_pin: { Args: { actor_id: string; digest: string }; Returns: boolean };

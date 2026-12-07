@@ -14,6 +14,7 @@ export async function loadTeam(profile: EditorialProfile) {
     .select(
       "id, full_name, slug, email, role, can_review_facts, bio, is_active, created_at"
     )
+    .is("member_removed_at", null)
     .order("created_at", { ascending: true });
 
   const members: TeamMemberRow[] = (data ?? []).map((p) => ({
