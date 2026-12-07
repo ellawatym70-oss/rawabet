@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useEffect, useRef, useState, useTransition } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, useTransition } from "react";
 import { Button } from "@/components/ui/Button";
 import { FormField } from "@/components/ui/FormField";
 import { Input } from "@/components/ui/Input";
@@ -21,12 +21,14 @@ export function ReviewQueue() {
     setNotice(undefined);
   }, []);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     window.addEventListener("pagehide", lock);
     window.addEventListener("pageshow", lock);
     return () => {
       window.removeEventListener("pagehide", lock);
       window.removeEventListener("pageshow", lock);
+      // Cache Components preserve the queue state when client navigation hides this route.
+      lock();
     };
   }, [lock]);
 

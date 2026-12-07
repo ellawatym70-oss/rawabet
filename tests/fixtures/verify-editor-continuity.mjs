@@ -4,7 +4,7 @@ import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
-import { getFixtureEditorSession } from "./verify-publication-lifecycle.mjs";
+import { fixtureReviewPin, getFixtureEditorSession } from "./verify-publication-lifecycle.mjs";
 import { verifyBrowserLayout } from "./verify-browser-layout.mjs";
 
 async function waitFor(condition, description) {
@@ -114,6 +114,22 @@ export async function verifyEditorContinuity(origin, fixture, browserPath, publi
     const debugOrigin = `http://127.0.0.1:${port}`;
     browserSocket = (await (await fetch(debugOrigin + "/json/version")).json()).webSocketDebuggerUrl;
     const { editorPath, cookieName, cookieValue, backupKey } = getFixtureEditorSession();
+    const review = await openTab(debugOrigin);
+    tabs.push(review);
+    await review.command("Network.enable");
+    await review.command("Network.setCookie", { name: cookieName, value: cookieValue, url: origin, httpOnly: true });
+    await review.command("Page.navigate", { url: origin + "/studio/review" });
+    await waitFor(() => review.evaluate(pageHas("فتح قسم المراجعة")), "Review room starts locked");
+    await review.evaluate("document.querySelector('#review-queue-pin').focus()");
+    await review.command("Input.insertText", { text: fixtureReviewPin });
+    await review.evaluate("document.querySelector('#review-queue-pin').form.requestSubmit()");
+    await waitFor(() => review.evaluate(pageHas("قفل قسم المراجعة")), "The chief opens the review room");
+    await review.evaluate("document.querySelector('aside a[href=\"/studio/articles\"]').click()");
+    await waitFor(() => review.evaluate("location.pathname === '/studio/articles'"), "The chief leaves the review room");
+    await review.evaluate("history.back()");
+    await waitFor(() => review.evaluate(pageHas("فتح قسم المراجعة")), "Returning to the review room requires the PIN again");
+    console.log("Verified that returning to the review room in the browser requires the PIN again.");
+
     const readBackup = (tab) => tab.evaluate(`JSON.parse(localStorage.getItem(${JSON.stringify(backupKey)}))`);
     const initial = fixture.state();
     assert.equal(initial.status, "draft");
