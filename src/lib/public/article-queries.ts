@@ -132,18 +132,42 @@ export async function getPublishedArticleBySlug(
   cacheLife("minutes");
   cacheTag(CACHE_TAGS.articles, CACHE_TAGS.article(slug));
 
-  const result = await loadReaderArticle(createPublicClient(), { slug });
-  return result?.article ?? null;
+  const [article, footer] = await Promise.all([getPublishedReadingArticle(slug), getPublishedArticleFooter(slug)]);
+  return article && footer ? { ...article, ...footer } : null;
+}
+
+export type ArticleFooterData = Pick<PublicArticleDetail,
+  "angles" | "tags" | "sources" | "publicCorrections" | "collectionContext" | "relatedArticles">;
+export type ReadingArticle = Omit<PublicArticleDetail, keyof ArticleFooterData>;
+
+export async function getPublishedReadingArticle(slug: string) {
+  "use cache";
+  cacheLife("minutes");
+  cacheTag(CACHE_TAGS.articles, CACHE_TAGS.article(slug));
+  return (await loadReadingArticle(createPublicClient(), { slug }))?.article ?? null;
+}
+
+export async function getPublishedArticleFooter(slug: string) {
+  "use cache";
+  cacheLife("minutes");
+  cacheTag(CACHE_TAGS.articles, CACHE_TAGS.article(slug));
+  const supabase = createPublicClient();
+  const { data } = await supabase.from("articles").select("id, type").eq("slug", slug).eq("status", "published").maybeSingle();
+  return data ? loadArticleFooter(supabase, data) : null;
 }
 
 export async function loadReviewReaderArticle(id: string) {
-  return loadReaderArticle(await createClient(), { id });
+  const supabase = await createClient();
+  const result = await loadReadingArticle(supabase, { id });
+  if (!result) return null;
+  const footer = await loadArticleFooter(supabase, result.article);
+  return { version: result.version, article: { ...result.article, ...footer } };
 }
 
-async function loadReaderArticle(
+async function loadReadingArticle(
   supabase: ReturnType<typeof createPublicClient>,
   locator: { slug: string } | { id: string },
-): Promise<{ article: PublicArticleDetail; version: number } | null> {
+): Promise<{ article: ReadingArticle; version: number } | null> {
   const query = supabase
     .from("articles")
     .select(
@@ -170,12 +194,6 @@ async function loadReaderArticle(
     coverRes,
     guestRes,
     authorsLinkRes,
-    anglesRes,
-    tagsRes,
-    sourcesRes,
-    revisionsRes,
-    collectionLinkRes,
-    sameTypeRelatedRes,
   ] = await Promise.all([
     article.cover_media_id
       ? supabase
@@ -198,40 +216,6 @@ async function loadReaderArticle(
       .select("user_id, author_role, sort_order")
       .eq("article_id", article.id)
       .order("sort_order", { ascending: true }),
-    supabase
-      .from("article_angles")
-      .select("angles(id, name, slug, sort_order)")
-      .eq("article_id", article.id),
-    supabase
-      .from("article_tags")
-      .select("tags(id, name, slug)")
-      .eq("article_id", article.id),
-    supabase
-      .from("sources")
-      .select("id, kind, title, publisher, url, published_date, note, sort_order")
-      .eq("article_id", article.id)
-      .order("sort_order", { ascending: true }),
-    supabase
-      .from("article_revisions")
-      .select("id, version, change_summary, created_at")
-      .eq("article_id", article.id)
-      .eq("is_public_correction", true)
-      .order("created_at", { ascending: false }),
-    supabase
-      .from("collection_items")
-      .select("collection_id, collections!inner(id, slug, title, status)")
-      .eq("article_id", article.id)
-      .eq("collections.status", "published")
-      .limit(1)
-      .maybeSingle(),
-    supabase
-      .from("articles")
-      .select(ARTICLE_PUBLIC_COLUMNS)
-      .eq("status", "published")
-      .eq("type", article.type)
-      .neq("id", article.id)
-      .order("published_at", { ascending: false, nullsFirst: false })
-      .limit(3),
   ]);
 
   // Authors + Fact Checkers via public_authors view (never reads profiles email)
@@ -318,6 +302,98 @@ async function loadReaderArticle(
       authors.push(item);
     }
   }
+
+  const coverRow = coverRes.data;
+  const coverMedia: PublicArticleMedia | null = coverRow
+    ? {
+        id: coverRow.id,
+        url: getPublicArticleCoverUrl(coverRow.storage_path),
+        altText: coverRow.alt_text || article.title,
+        caption: coverRow.caption ?? "",
+        credit: coverRow.credit ?? "",
+        focalX: Number.isFinite(coverRow.focal_x) ? coverRow.focal_x : 0.5,
+        focalY: Number.isFinite(coverRow.focal_y) ? coverRow.focal_y : 0.5,
+        width: coverRow.width,
+        height: coverRow.height,
+      }
+    : null;
+
+  const guestMediaUrl = guestRes.data
+    ? getMediaPublicUrl(guestRes.data.storage_path)
+    : typeof typeData.guest_media_url === "string" &&
+        typeData.guest_media_url.trim().length > 0
+      ? typeData.guest_media_url.trim()
+      : null;
+
+  return { version: article.version, article: {
+    id: article.id,
+    slug: article.slug,
+    type: article.type,
+    kicker: article.kicker ?? "",
+    title: article.title,
+    subtitle: article.subtitle ?? "",
+    excerpt: article.excerpt ?? "",
+    contentJson: asObject(article.content_json),
+    publishedAt: article.published_at,
+    updatedAt: article.updated_at,
+    readingTimeMin: Math.max(1, article.reading_time_min || 1),
+    factsReviewed: Boolean(article.facts_reviewed),
+    typeData,
+    seoMeta,
+    coverMedia,
+    guestMediaUrl,
+    authors,
+    factCheckers,
+  } };
+}
+
+async function loadArticleFooter(
+  supabase: ReturnType<typeof createPublicClient>,
+  article: Pick<ReadingArticle, "id" | "type">,
+): Promise<ArticleFooterData> {
+  const [
+    anglesRes,
+    tagsRes,
+    sourcesRes,
+    revisionsRes,
+    collectionLinkRes,
+    sameTypeRelatedRes,
+  ] = await Promise.all([
+    supabase
+      .from("article_angles")
+      .select("angles(id, name, slug, sort_order)")
+      .eq("article_id", article.id),
+    supabase
+      .from("article_tags")
+      .select("tags(id, name, slug)")
+      .eq("article_id", article.id),
+    supabase
+      .from("sources")
+      .select("id, kind, title, publisher, url, published_date, note, sort_order")
+      .eq("article_id", article.id)
+      .order("sort_order", { ascending: true }),
+    supabase
+      .from("article_revisions")
+      .select("id, version, change_summary, created_at")
+      .eq("article_id", article.id)
+      .eq("is_public_correction", true)
+      .order("created_at", { ascending: false }),
+    supabase
+      .from("collection_items")
+      .select("collection_id, collections!inner(id, slug, title, status)")
+      .eq("article_id", article.id)
+      .eq("collections.status", "published")
+      .limit(1)
+      .maybeSingle(),
+    supabase
+      .from("articles")
+      .select(ARTICLE_PUBLIC_COLUMNS)
+      .eq("status", "published")
+      .eq("type", article.type)
+      .neq("id", article.id)
+      .order("published_at", { ascending: false, nullsFirst: false })
+      .limit(3),
+  ]);
 
   // Angles & Tags
   const angles: PublicTopicItem[] = [];
@@ -411,47 +487,7 @@ async function loadReaderArticle(
   }
   const relatedArticles = await hydratePublicArticles(rawRelated.slice(0, 3));
 
-  const coverRow = coverRes.data;
-  const coverMedia: PublicArticleMedia | null = coverRow
-    ? {
-        id: coverRow.id,
-        url: getPublicArticleCoverUrl(coverRow.storage_path),
-        altText: coverRow.alt_text || article.title,
-        caption: coverRow.caption ?? "",
-        credit: coverRow.credit ?? "",
-        focalX: Number.isFinite(coverRow.focal_x) ? coverRow.focal_x : 0.5,
-        focalY: Number.isFinite(coverRow.focal_y) ? coverRow.focal_y : 0.5,
-        width: coverRow.width,
-        height: coverRow.height,
-      }
-    : null;
-
-  const guestMediaUrl = guestRes.data
-    ? getMediaPublicUrl(guestRes.data.storage_path)
-    : typeof typeData.guest_media_url === "string" &&
-        typeData.guest_media_url.trim().length > 0
-      ? typeData.guest_media_url.trim()
-      : null;
-
-  return { version: article.version, article: {
-    id: article.id,
-    slug: article.slug,
-    type: article.type,
-    kicker: article.kicker ?? "",
-    title: article.title,
-    subtitle: article.subtitle ?? "",
-    excerpt: article.excerpt ?? "",
-    contentJson: asObject(article.content_json),
-    publishedAt: article.published_at,
-    updatedAt: article.updated_at,
-    readingTimeMin: Math.max(1, article.reading_time_min || 1),
-    factsReviewed: Boolean(article.facts_reviewed),
-    typeData,
-    seoMeta,
-    coverMedia,
-    guestMediaUrl,
-    authors,
-    factCheckers,
+  return {
     angles,
     tags,
     sources: (sourcesRes.data ?? []).map((s) => ({
@@ -471,7 +507,7 @@ async function loadReaderArticle(
     })),
     collectionContext,
     relatedArticles,
-  } };
+  };
 }
 
 /**

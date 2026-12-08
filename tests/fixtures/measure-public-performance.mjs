@@ -101,12 +101,12 @@ export async function measurePublicPerformance({ tab, waitFor, origin, network }
         const resources = performance.getEntriesByType("resource").filter(({ name }) => new URL(name).origin === location.origin);
         const scripts = resources.filter(({ name }) => new URL(name).pathname.endsWith(".js"));
         const mainData = location.pathname === "/"
-          ? "/api/public/views/frontpage"
+          ? "/api/public/views/feed"
           : location.pathname.startsWith("/articles/")
             ? "/api/public" + location.pathname
             : "/api/public/views/section";
         const cover = document.querySelector("article figure img")?.currentSrc;
-        const dataRequests = resources.filter(({ name }) => new URL(name).pathname === mainData);
+        const dataRequests = resources.filter(({ name }) => new URL(name).pathname === mainData && new URL(name).searchParams.get("part") !== "footer");
         const coverRequests = cover ? resources.filter(({ name }) => name === cover) : [];
         const times = (entries, key) => entries.map((entry) => Math.round(entry[key]));
         const firstPaint = performance.getEntriesByName("first-contentful-paint")[0];
@@ -136,7 +136,7 @@ export async function measurePublicPerformance({ tab, waitFor, origin, network }
       })()`);
       assert.ok(sample.lcpMs > 0 && Number.isFinite(sample.cls) && sample.encodedJsBytes > 0, JSON.stringify(sample));
       if (!path.startsWith("/articles/")) assert.equal(sample.mainDataStartsMs.length, 1, "Listing data preload is reused");
-      if (path.startsWith("/articles/")) assert.equal(sample.coverStartsMs.length, 1, "Cover preload is reused");
+      if (path.startsWith("/articles/")) assert.equal(sample.coverStartsMs.length, 1, "The cover is downloaded once");
       samples.push({ ...sample, contentReadyMs, menuOpenMs });
     }
     const summaryKeys = [

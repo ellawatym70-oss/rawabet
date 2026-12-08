@@ -5,6 +5,7 @@ import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import { fixtureReviewPin, fixtureStudioActors, getFixtureEditorSession } from "./verify-publication-lifecycle.mjs";
+import { verifyProgressiveLoading } from "./verify-progressive-loading.mjs";
 import { verifyBrowserLayout } from "./verify-browser-layout.mjs";
 
 async function waitFor(condition, description) {
@@ -28,6 +29,7 @@ async function openTab(debugOrigin) {
   });
   const pending = new Map();
   const errors = [];
+  const events = new EventTarget();
   let sequence = 0;
   socket.addEventListener("message", ({ data }) => {
     const message = JSON.parse(data);
@@ -35,6 +37,7 @@ async function openTab(debugOrigin) {
       const { exceptionDetails } = message.params;
       errors.push(exceptionDetails.exception?.description ?? exceptionDetails.text);
     }
+    if (message.method) events.dispatchEvent(new CustomEvent(message.method, { detail: message.params }));
     pending.get(message.id)?.(message);
   });
   function command(method, params = {}) {
@@ -55,6 +58,7 @@ async function openTab(debugOrigin) {
   }
   return {
     command,
+    events,
     errors,
     close: () => socket.close(),
     async evaluate(expression) {
@@ -169,6 +173,10 @@ export async function verifyEditorContinuity(origin, fixture, browserPath, publi
       tabs.push(team);
       await verifyTeamRemovalDialog(team, origin);
     }
+
+    const progressive = await openTab(debugOrigin);
+    tabs.push(progressive);
+    await verifyProgressiveLoading(progressive, origin, waitFor);
 
     const readBackup = (tab) => tab.evaluate(`JSON.parse(localStorage.getItem(${JSON.stringify(backupKey)}))`);
     const initial = fixture.state();

@@ -97,6 +97,8 @@ export async function verifyPreviewRelease(origin, fixture, regularArticle, regu
   const collectionPath = "/collections/" + collection.slug;
   const paths = [
     ["/api/public/views/frontpage", [article.slug, collection.slug]],
+    ["/api/public/views/feed", [article.slug]],
+    ["/api/public/views/spotlight", [collection.slug]],
     ["/api/public/views/section?slug=news", [article.slug]],
     ["/api/public/views/collections", [collection.slug]],
     ["/api/public/search?q=" + encodeURIComponent(query), [article.slug]],

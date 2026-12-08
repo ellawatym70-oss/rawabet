@@ -1,5 +1,7 @@
 "use client";
 
+import { LoadingLayout } from "@/components/ui/LoadingLayout";
+
 import { useParams, useSearchParams } from "next/navigation";
 import type { ReactNode } from "react";
 import { BrowserData } from "@/components/ui/BrowserData";
@@ -7,8 +9,8 @@ import type { PublicView as ViewName, PublicViewData } from "@/lib/public/view-l
 
 export function PublicViewLoading() {
   return (
-    <div role="status" className="mx-auto max-w-[var(--container-max)] px-4 py-12 text-center text-[length:var(--text-meta)] text-ink-muted">
-      جاري تحميل الصفحة…
+    <div className="mx-auto max-w-[var(--container-wide)] px-4 py-6">
+      <LoadingLayout label="جاري تحميل الصفحة…" media />
     </div>
   );
 }
@@ -33,7 +35,7 @@ export function PublicView<View extends ViewName>({
     <BrowserData<PublicViewData<View>>
       url={`/api/public/views/${view}${suffix}`}
       loading={<PublicViewLoading />}
-      useInitialPreload={!filters && (view === "frontpage" || (view === "section" && typeof slug === "string"))}
+      useInitialPreload={!filters && (view === "feed" || (view === "section" && typeof slug === "string"))}
       refreshOnFocus
     >
       {children}

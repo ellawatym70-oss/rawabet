@@ -10,7 +10,7 @@ test("studio session endpoint keeps anonymous responses private", async () => {
   assert.match(response.headers.get("cache-control") ?? "", /private, no-store/);
 });
 
-for (const view of ["overview", "article-list", "article-edit", "article-trash", "team", "settings"]) {
+for (const view of ["overview", "overview-counters", "overview-queues", "overview-activity", "article-list", "article-edit", "article-trash", "team", "settings"]) {
   test(`studio data requires a session for ${view}`, async () => {
     const response = await fetch(new URL(`/api/studio/views/${view}`, origin), {
       redirect: "manual",

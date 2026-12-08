@@ -74,7 +74,7 @@ export async function proxy(request: NextRequest) {
     const section = /^\/sections\/([^/]+)$/.exec(pathname)?.[1];
     const descriptor = section ? getSectionByUrlSlug(section) : null;
     const viewPath = pathname === "/"
-      ? "/api/public/views/frontpage"
+      ? "/api/public/views/feed"
       : descriptor ? `/api/public/views/section?slug=${descriptor.urlSlug}` : null;
     if (viewPath) {
       response.headers.append("Link", `<${viewPath}>; rel=preload; as=fetch; crossorigin=anonymous`);
@@ -126,7 +126,7 @@ export async function proxy(request: NextRequest) {
       return missing;
     }
     if (published && isDocument) {
-      const dataPath = `/api/public/articles/${encodeURIComponent(decodedSlug)}`;
+      const dataPath = `/api/public/articles/${encodeURIComponent(decodedSlug)}?part=reading`;
       response.headers.append("Link", `<${dataPath}>; rel=preload; as=fetch; crossorigin=anonymous`);
     }
   }

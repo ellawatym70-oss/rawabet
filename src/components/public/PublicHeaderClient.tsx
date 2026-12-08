@@ -3,7 +3,6 @@
 import { useEffect, useRef, useState } from "react";
 import * as Dialog from "@radix-ui/react-dialog";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
 import { ChevronDown, Menu, Search, X } from "lucide-react";
 import { BrandMark } from "@/components/brand/BrandMark";
 import { ThemeToggle } from "@/components/theme/ThemeToggle";
@@ -23,8 +22,8 @@ export function PublicHeaderClient({
   overflowItems,
   siteNameAr,
   numeralStyle,
-}: PublicHeaderClientProps) {
-  const pathname = usePathname();
+  pathname = "",
+}: PublicHeaderClientProps & { pathname?: string }) {
   const [moreOpen, setMoreOpen] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
   const moreContainerRef = useRef<HTMLDivElement | null>(null);

@@ -26,7 +26,7 @@ import {
   sanitizeExternalHref,
   type ChapterOutlineItem,
 } from "@/lib/public/article-helpers";
-import type { PublicArticleDetail } from "@/lib/public/article-queries";
+import type { ReadingArticle } from "@/lib/public/article-queries";
 import { ReaderControls } from "./ReaderControls";
 
 const ARTICLE_SUBTYPE_LABELS: Record<ArticleSubtype, string> = {
@@ -48,7 +48,7 @@ function AuthorsMetaStrip({
   numeralStyle,
   emphasized = false,
 }: {
-  article: PublicArticleDetail;
+  article: ReadingArticle;
   numeralStyle: NumeralStyle;
   emphasized?: boolean;
 }) {
@@ -131,13 +131,12 @@ function CoverImageFigure({
   article,
   wide = false,
 }: {
-  article: PublicArticleDetail;
+  article: ReadingArticle;
   wide?: boolean;
 }) {
   if (!article.coverMedia) return null;
   const { url, altText, caption, credit, focalX, focalY } = article.coverMedia;
   const isOptimizedHost = canOptimizeArticleCover(url);
-  const preloadedFromDocument = article.type === "data_report" && isOptimizedHost;
 
   return (
     <figure
@@ -152,9 +151,8 @@ function CoverImageFigure({
           src={url}
           alt={altText}
           fill
-          preload={!preloadedFromDocument}
-          loading={preloadedFromDocument ? "eager" : undefined}
-          fetchPriority={preloadedFromDocument ? "high" : undefined}
+          loading="lazy"
+          decoding="async"
           sizes={
             wide
               ? "(width < 48rem) calc(100vw - 2rem), min(920px, calc(100vw - 3rem))"
@@ -257,7 +255,7 @@ export function ArticleTemplateHeader({
   numeralStyle,
   preview = false,
 }: {
-  article: PublicArticleDetail;
+  article: ReadingArticle;
   chapters: ChapterOutlineItem[];
   numeralStyle: NumeralStyle;
   preview?: boolean;

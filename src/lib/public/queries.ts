@@ -406,17 +406,23 @@ export async function getPublicTopicBySlug(
   return data ?? null;
 }
 
-export async function getHybridFrontpageData(): Promise<HybridFrontpageData> {
+async function getFrontpageSlots() {
+  "use cache";
+  cacheLife("minutes");
+  cacheTag(CACHE_TAGS.frontpage);
+  const { data } = await createPublicClient().from("frontpage_slots").select("slot_key, article_id, collection_id");
+  return data ?? [];
+}
+
+export async function getFrontpageSelection() {
   "use cache";
   cacheLife("minutes");
   cacheTag(CACHE_TAGS.frontpage, CACHE_TAGS.articles, CACHE_TAGS.collections);
 
   const supabase = createPublicClient();
 
-  const [slotsRes, latestRes, collectionsRes] = await Promise.all([
-    supabase
-      .from("frontpage_slots")
-      .select("slot_key, article_id, collection_id"),
+  const [slots, latestRes] = await Promise.all([
+    getFrontpageSlots(),
     supabase
       .from("articles")
       .select(ARTICLE_PUBLIC_COLUMNS)
@@ -424,15 +430,8 @@ export async function getHybridFrontpageData(): Promise<HybridFrontpageData> {
       .order("published_at", { ascending: false, nullsFirst: false })
       .order("id", { ascending: true })
       .limit(36),
-    supabase
-      .from("collections")
-      .select("id, slug, title, intro, published_at, cover_media_id")
-      .eq("status", "published")
-      .order("published_at", { ascending: false, nullsFirst: false })
-      .limit(6),
   ]);
 
-  const slots = slotsRes.data ?? [];
   const slotByKey = new Map(slots.map((s) => [s.slot_key, s]));
 
   const latestRaw = (latestRes.data ?? []) as RawPublicArticleRow[];
@@ -464,18 +463,6 @@ export async function getHybridFrontpageData(): Promise<HybridFrontpageData> {
   const chronologicalAll = latestRaw
     .map((r) => hydratedById.get(r.id))
     .filter((item): item is PublicArticleSummary => Boolean(item));
-
-  if (chronologicalAll.length === 0) {
-    return {
-      hero: null,
-      triad: [],
-      railArticles: [],
-      spotlightCollection: null,
-      spotlightInvestigation: null,
-      stream: [],
-      hasPublishedContent: false,
-    };
-  }
 
   const usedIds = new Set<string>();
 
@@ -516,10 +503,30 @@ export async function getHybridFrontpageData(): Promise<HybridFrontpageData> {
     railArticles.push(item);
   }
 
-  // 3. Optional Curated Spotlight (Collection or Investigation without duplicating Hero)
+  return {
+    hero, triad, railArticles: railArticles.slice(0, 16), chronologicalAll,
+    featuredInvestigation: hydratedById.get(slotByKey.get("featured_investigation")?.article_id ?? "") ?? null,
+    hasPublishedContent: chronologicalAll.length > 0,
+  };
+}
+
+export async function getFrontpageSpotlight() {
+  "use cache";
+  cacheLife("minutes");
+  cacheTag(CACHE_TAGS.frontpage, CACHE_TAGS.collections, CACHE_TAGS.articles);
+  const supabase = createPublicClient();
+  const [slots, collectionsRes] = await Promise.all([
+    getFrontpageSlots(),
+    supabase
+      .from("collections")
+      .select("id, slug, title, intro, published_at, cover_media_id")
+      .eq("status", "published")
+      .order("published_at", { ascending: false, nullsFirst: false })
+      .limit(6),
+  ]);
   const publishedCollections = collectionsRes.data ?? [];
   const featuredColSlotId =
-    slotByKey.get("featured_collection")?.collection_id ?? null;
+    slots.find(slot => slot.slot_key === "featured_collection")?.collection_id ?? null;
   const chosenColRow =
     (featuredColSlotId
       ? publishedCollections.find((c) => c.id === featuredColSlotId)
@@ -555,15 +562,20 @@ export async function getHybridFrontpageData(): Promise<HybridFrontpageData> {
     };
   }
 
+  return spotlightCollection;
+}
+
+// Preserve the complete public response for clients that request all sections.
+export async function getHybridFrontpageData(): Promise<HybridFrontpageData> {
+  const [selection, spotlightCollection] = await Promise.all([getFrontpageSelection(), getFrontpageSpotlight()]);
+  const { hero, triad, railArticles, chronologicalAll, featuredInvestigation, hasPublishedContent } = selection;
+  const usedIds = new Set([hero, ...triad].flatMap(item => item ? [item.id] : []));
   let spotlightInvestigation: PublicArticleSummary | null = null;
-  const featuredInvId =
-    slotByKey.get("featured_investigation")?.article_id ?? null;
+
   if (
-    featuredInvId &&
-    !usedIds.has(featuredInvId) &&
-    hydratedById.has(featuredInvId)
+    featuredInvestigation && !usedIds.has(featuredInvestigation.id)
   ) {
-    spotlightInvestigation = hydratedById.get(featuredInvId)!;
+    spotlightInvestigation = featuredInvestigation;
     usedIds.add(spotlightInvestigation.id);
   } else if (!spotlightCollection) {
     const latestInv = chronologicalAll.find(
@@ -583,11 +595,11 @@ export async function getHybridFrontpageData(): Promise<HybridFrontpageData> {
   return {
     hero,
     triad,
-    railArticles: railArticles.slice(0, 16),
-    spotlightCollection,
+    railArticles,
+    spotlightCollection: hasPublishedContent ? spotlightCollection : null,
     spotlightInvestigation,
     stream,
-    hasPublishedContent: true,
+    hasPublishedContent,
   };
 }
 

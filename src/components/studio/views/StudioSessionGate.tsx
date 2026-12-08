@@ -7,6 +7,7 @@ import { BrandMark } from "@/components/brand/BrandMark";
 import { StudioShell } from "@/components/studio/StudioShell";
 import { ThemeToggle } from "@/components/theme/ThemeToggle";
 import { Button } from "@/components/ui/Button";
+import { LoadingLayout } from "@/components/ui/LoadingLayout";
 import { BrowserData } from "@/components/ui/BrowserData";
 import { StateNotice } from "@/components/ui/StateNotice";
 import { signOutAction } from "@/lib/auth/actions";
@@ -19,8 +20,17 @@ export const useStudioProfile = () => useContext(EditorialProfileContext);
 
 export function StudioLoadingFallback() {
   return (
-    <div className="flex min-h-dvh items-center justify-center bg-surface-canvas px-4 text-[length:var(--text-meta)] text-ink-muted">
-      جاري التحقق من الجلسة التحريرية…
+    <div className="min-h-dvh bg-surface-canvas">
+      <header className="flex min-h-[var(--nav-height)] items-center gap-[var(--space-3)] border-b border-border-hairline px-[var(--space-4)]">
+        <BrandMark size={28} withWordmark decorative />
+        <span className="text-[length:var(--text-meta)] text-ink-secondary">غرفة التحرير</span>
+      </header>
+      <div className="flex">
+        <div aria-hidden="true" className="hidden min-h-dvh w-64 shrink-0 border-e border-border-hairline bg-surface-subtle lg:block" />
+        <main className="min-w-0 flex-1 p-[var(--space-6)]">
+          <LoadingLayout label="جاري التحقق من الجلسة التحريرية…" />
+        </main>
+      </div>
     </div>
   );
 }

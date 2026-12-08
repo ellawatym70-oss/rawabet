@@ -6,19 +6,19 @@ import { ArrowLeft, FolderKanban } from "lucide-react";
 import { EditorialFeedLayout } from "@/components/public/EditorialFeedLayout";
 import { NewsletterForm } from "@/components/public/NewsletterForm";
 import { StateNotice } from "@/components/ui/StateNotice";
-import { formatEditorialNumber } from "@/lib/format/arabic";
+import { formatEditorialNumber, type NumeralStyle } from "@/lib/format/arabic";
 import type { PublicViewData } from "@/lib/public/view-loaders";
 import { PublicView } from "./PublicView";
 
 export function FrontpageView() {
   return (
-    <PublicView view="frontpage">
+    <PublicView view="feed">
       {(data) => <FrontpageContent {...data} />}
     </PublicView>
   );
 }
 
-function FrontpageContent({ data, settings }: PublicViewData<"frontpage">) {
+function FrontpageContent({ data, settings }: PublicViewData<"feed">) {
   const numeralStyle = settings.numeralStyle.article;
 
   if (!data.hasPublishedContent || data.railArticles.length === 0) {
@@ -94,96 +94,102 @@ function FrontpageContent({ data, settings }: PublicViewData<"frontpage">) {
         showRailTypeBadge
         footerSlot={
           <div className="space-y-10 pt-2">
-            {data.spotlightCollection ? (
-              <section
-                aria-label="ملف تحريري خاص"
-                className="border-t-2 border-[var(--border-strong)] bg-surface-subtle p-6 md:p-8"
-              >
-                <div className="flex flex-col gap-6 md:flex-row md:items-center md:justify-between">
-                  <div className="flex flex-col gap-5 sm:flex-row sm:items-center">
-                    {data.spotlightCollection.coverImageUrl ? (
-                      <div className="relative aspect-[4/3] w-full shrink-0 overflow-hidden rounded-[var(--radius-media)] border border-border-hairline bg-surface-canvas sm:w-48">
-                        <Image
-                          src={data.spotlightCollection.coverImageUrl}
-                          alt={data.spotlightCollection.coverAltText}
-                          fill
-                          sizes="(max-width: 640px) 100vw, 192px"
-                          loading="lazy"
-                          decoding="async"
-                          unoptimized={
-                            !data.spotlightCollection.coverImageUrl.includes(
-                              ".supabase.co/"
-                            )
-                          }
-                          className="object-cover"
-                        />
-                      </div>
-                    ) : null}
-
-                    <div className="space-y-2">
-                      <div className="flex items-center gap-2 text-[length:var(--text-caption)] font-semibold text-accent-primary">
-                        <FolderKanban
-                          size={15}
-                          strokeWidth={1.5}
-                          aria-hidden="true"
-                        />
-                        <span>ملف خاص</span>
-                        <span className="text-ink-muted">
-                          ·{" "}
-                          {formatEditorialNumber(
-                            data.spotlightCollection.itemCount,
-                            numeralStyle
-                          )}{" "}
-                          مواد
-                        </span>
-                      </div>
-
-                      <h2 className="font-article text-[length:var(--text-h2)] font-bold leading-[var(--leading-h2)] text-ink-primary">
-                        <Link
-                          href={`/collections/${encodeURIComponent(
-                            data.spotlightCollection.slug
-                          )}`}
-                          className="transition-colors duration-[var(--motion-fast)] hover:text-accent-primary"
-                        >
-                          {data.spotlightCollection.title}
-                        </Link>
-                      </h2>
-
-                      {data.spotlightCollection.intro ? (
-                        <p className="max-w-2xl text-[length:var(--text-meta)] leading-[var(--leading-ui)] text-ink-secondary">
-                          {data.spotlightCollection.intro}
-                        </p>
-                      ) : null}
-                    </div>
-                  </div>
-
-                  <Link
-                    href={`/collections/${encodeURIComponent(
-                      data.spotlightCollection.slug
-                    )}`}
-                    className="inline-flex min-h-[44px] shrink-0 items-center gap-1.5 rounded-[var(--radius-control)] border border-border-control bg-surface-elevated px-4 text-[length:var(--text-meta)] font-semibold text-ink-primary transition-colors duration-[var(--motion-fast)] hover:bg-surface-canvas hover:text-accent-primary"
-                  >
-                    <span>قراءة مواد الملف</span>
-                    <ArrowLeft size={15} strokeWidth={1.5} aria-hidden="true" />
-                  </Link>
-                </div>
-              </section>
-            ) : (
-              <div className="flex justify-end border-t border-border-hairline pt-6">
-                <Link
-                  href="/archive"
-                  className="inline-flex min-h-[44px] items-center gap-1.5 text-[length:var(--text-meta)] font-medium text-accent-primary hover:text-accent-primary-hover"
-                >
-                  <span>استكشف الأرشيف الكامل</span>
-                  <ArrowLeft size={15} strokeWidth={1.5} aria-hidden="true" />
-                </Link>
-              </div>
-            )}
+            <PublicView view="spotlight">
+              {({ spotlightCollection }) => <FrontpageSpotlight spotlightCollection={spotlightCollection} numeralStyle={numeralStyle} />}
+            </PublicView>
 
             <NewsletterForm />
           </div>
         }
       />
     </>
+  );
+}
+
+function FrontpageSpotlight({ spotlightCollection, numeralStyle }: PublicViewData<"spotlight"> & { numeralStyle: NumeralStyle }) {
+  return spotlightCollection ? (
+    <section
+      aria-label="ملف تحريري خاص"
+      className="border-t-2 border-[var(--border-strong)] bg-surface-subtle p-6 md:p-8"
+    >
+      <div className="flex flex-col gap-6 md:flex-row md:items-center md:justify-between">
+        <div className="flex flex-col gap-5 sm:flex-row sm:items-center">
+          {spotlightCollection.coverImageUrl ? (
+            <div className="relative aspect-[4/3] w-full shrink-0 overflow-hidden rounded-[var(--radius-media)] border border-border-hairline bg-surface-canvas sm:w-48">
+              <Image
+                src={spotlightCollection.coverImageUrl}
+                alt={spotlightCollection.coverAltText}
+                fill
+                sizes="(max-width: 640px) 100vw, 192px"
+                loading="lazy"
+                decoding="async"
+                unoptimized={
+                  !spotlightCollection.coverImageUrl.includes(
+                    ".supabase.co/"
+                  )
+                }
+                className="object-cover"
+              />
+            </div>
+          ) : null}
+
+          <div className="space-y-2">
+            <div className="flex items-center gap-2 text-[length:var(--text-caption)] font-semibold text-accent-primary">
+              <FolderKanban
+                size={15}
+                strokeWidth={1.5}
+                aria-hidden="true"
+              />
+              <span>ملف خاص</span>
+              <span className="text-ink-muted">
+                ·{" "}
+                {formatEditorialNumber(
+                  spotlightCollection.itemCount,
+                  numeralStyle
+                )}{" "}
+                مواد
+              </span>
+            </div>
+
+            <h2 className="font-article text-[length:var(--text-h2)] font-bold leading-[var(--leading-h2)] text-ink-primary">
+              <Link
+                href={`/collections/${encodeURIComponent(
+                  spotlightCollection.slug
+                )}`}
+                className="transition-colors duration-[var(--motion-fast)] hover:text-accent-primary"
+              >
+                {spotlightCollection.title}
+              </Link>
+            </h2>
+
+            {spotlightCollection.intro ? (
+              <p className="max-w-2xl text-[length:var(--text-meta)] leading-[var(--leading-ui)] text-ink-secondary">
+                {spotlightCollection.intro}
+              </p>
+            ) : null}
+          </div>
+        </div>
+
+        <Link
+          href={`/collections/${encodeURIComponent(
+            spotlightCollection.slug
+          )}`}
+          className="inline-flex min-h-[44px] shrink-0 items-center gap-1.5 rounded-[var(--radius-control)] border border-border-control bg-surface-elevated px-4 text-[length:var(--text-meta)] font-semibold text-ink-primary transition-colors duration-[var(--motion-fast)] hover:bg-surface-canvas hover:text-accent-primary"
+        >
+          <span>قراءة مواد الملف</span>
+          <ArrowLeft size={15} strokeWidth={1.5} aria-hidden="true" />
+        </Link>
+      </div>
+    </section>
+  ) : (
+    <div className="flex justify-end border-t border-border-hairline pt-6">
+      <Link
+        href="/archive"
+        className="inline-flex min-h-[44px] items-center gap-1.5 text-[length:var(--text-meta)] font-medium text-accent-primary hover:text-accent-primary-hover"
+      >
+        <span>استكشف الأرشيف الكامل</span>
+        <ArrowLeft size={15} strokeWidth={1.5} aria-hidden="true" />
+      </Link>
+    </div>
   );
 }

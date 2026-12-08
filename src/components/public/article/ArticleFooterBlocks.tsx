@@ -16,7 +16,7 @@ import {
   type NumeralStyle,
 } from "@/lib/format/arabic";
 import { sanitizeExternalHref } from "@/lib/public/article-helpers";
-import type { PublicArticleDetail } from "@/lib/public/article-queries";
+import type { ArticleFooterData, ReadingArticle } from "@/lib/public/article-queries";
 
 /**
  * End-of-article transparency, sources, dossier navigation, author bio,
@@ -26,7 +26,7 @@ export function ArticleFooterBlocks({
   article,
   numeralStyle,
 }: {
-  article: PublicArticleDetail;
+  article: ArticleFooterData & Pick<ReadingArticle, "authors">;
   numeralStyle: NumeralStyle;
 }) {
   const validSources = article.sources.filter(

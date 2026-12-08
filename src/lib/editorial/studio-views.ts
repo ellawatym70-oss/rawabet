@@ -1,5 +1,5 @@
 import { canAccessArticleTrash, canCreateArticle, canManageUsers, canUploadMedia, canViewAnalytics, type EditorialProfile } from "@/lib/auth/rbac";
-import { loadOverview } from "./views/overview";
+import { loadOverview, loadOverviewActivity, loadOverviewCounters, loadOverviewQueues } from "./views/overview";
 import { loadAnalytics } from "./views/analytics";
 import { loadArticleList } from "./views/article-list";
 import { loadNewArticle } from "./views/article-new";
@@ -16,6 +16,9 @@ const managesEditorial = (profile: EditorialProfile) =>
 
 export const studioViews = {
   overview: { load: loadOverview },
+  "overview-counters": { load: loadOverviewCounters },
+  "overview-queues": { load: loadOverviewQueues },
+  "overview-activity": { load: loadOverviewActivity },
   analytics: { load: loadAnalytics, allows: canViewAnalytics },
   "article-list": { load: loadArticleList },
   "article-new": { load: loadNewArticle, allows: canCreateArticle },

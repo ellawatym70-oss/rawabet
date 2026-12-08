@@ -1,36 +1,31 @@
 "use client";
 
-import { BrandMark } from "@/components/brand/BrandMark";
+import { Suspense } from "react";
+import { usePathname } from "next/navigation";
+import { buildPublicNavigation } from "@/lib/format/arabic";
 import { usePublicChrome } from "./PublicChrome";
-import { PublicHeaderClient } from "./PublicHeaderClient";
+import { PublicHeaderClient, type PublicHeaderClientProps } from "./PublicHeaderClient";
 
-function PublicHeaderFallback() {
-  return (
-    <header className="sticky top-0 z-30 border-b-[length:var(--nav-divider-width)] border-border-strong bg-surface-canvas">
-      <div
-        className="mx-auto flex w-full items-center px-4"
-        style={{
-          maxWidth: "var(--container-wide)",
-          minHeight: "var(--nav-height)",
-        }}
-      >
-        <BrandMark size={28} withWordmark decorative />
-      </div>
-    </header>
-  );
-}
+const fixedNavigation = buildPublicNavigation({ story: 0, interview: 0, data_report: 0, collections: 0 });
 
 export function PublicHeader() {
   const chrome = usePublicChrome();
-  if (!chrome) return <PublicHeaderFallback />;
-  const { nav, settings } = chrome;
+  const nav = chrome?.nav ?? fixedNavigation;
+
+  const props: PublicHeaderClientProps = {
+    ...nav,
+    siteNameAr: chrome?.settings.siteNameAr ?? "روابط",
+    numeralStyle: chrome?.settings.numeralStyle.article ?? "arabic_indic",
+  };
 
   return (
-    <PublicHeaderClient
-      primaryItems={nav.primaryItems}
-      overflowItems={nav.overflowItems}
-      siteNameAr={settings.siteNameAr}
-      numeralStyle={settings.numeralStyle.article}
-    />
+    <Suspense fallback={<PublicHeaderClient {...props} />}>
+      <HeaderWithActiveLink {...props} />
+    </Suspense>
   );
+}
+
+function HeaderWithActiveLink(props: PublicHeaderClientProps) {
+  const pathname = usePathname();
+  return <PublicHeaderClient {...props} pathname={pathname} />;
 }

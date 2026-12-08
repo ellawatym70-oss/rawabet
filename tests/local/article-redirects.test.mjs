@@ -87,7 +87,7 @@ test("article documents respect current slugs and published redirects", async (t
     const document = await proxy(new NextRequest(origin + path, { headers }));
     assert.equal(
       document.headers.get("link"),
-      `</api/public${path}>; rel=preload; as=fetch; crossorigin=anonymous`,
+      `</api/public${path}?part=reading>; rel=preload; as=fetch; crossorigin=anonymous`,
     );
     const navigation = await proxy(new NextRequest(origin + path, { headers: { rsc: "1" } }));
     assert.equal(navigation.headers.get("link"), null);
@@ -106,7 +106,7 @@ test("article documents respect current slugs and published redirects", async (t
     const headers = { "sec-fetch-dest": "document" };
     const document = await proxy(new NextRequest(origin + "/", { headers }));
     assert.equal(document.headers.get("link"),
-      "</api/public/views/frontpage>; rel=preload; as=fetch; crossorigin=anonymous");
+      "</api/public/views/feed>; rel=preload; as=fetch; crossorigin=anonymous");
     for (const request of [
       new NextRequest(origin + "/?page=2", { headers }),
       new NextRequest(origin + "/", { headers: { rsc: "1" } }),

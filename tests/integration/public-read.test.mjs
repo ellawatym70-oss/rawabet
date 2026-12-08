@@ -4,6 +4,13 @@ import { test } from "node:test";
 const origin = process.env.RAWABET_TEST_ORIGIN;
 assert.ok(origin, "Set RAWABET_TEST_ORIGIN to a running Rawabet server");
 
+test("fixed navigation and a reading placeholder arrive in the document before browser data", async () => {
+  const html = await (await fetch(new URL("/", origin))).text();
+  const header = html.match(/<header\b[^>]*>[\s\S]*?<\/header>/)?.[0] ?? "";
+  assert.ok(header.includes('href="/sections/news"'), "News link is immediately available");
+  assert.ok(html.includes("data-loading-layout"), "The reading layout is already reserved");
+});
+
 test("search HTML serves a browser loading state and no result markup", async () => {
   const response = await fetch(new URL("/search?q=الشاشات", origin));
   assert.equal(response.status, 200);

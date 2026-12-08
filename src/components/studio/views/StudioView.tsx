@@ -1,5 +1,7 @@
 "use client";
 
+import { LoadingLayout } from "@/components/ui/LoadingLayout";
+
 import { useParams, usePathname, useSearchParams } from "next/navigation";
 import type { ReactNode } from "react";
 import { BrowserData } from "@/components/ui/BrowserData";
@@ -7,8 +9,8 @@ import type { StudioViewData, StudioViewName } from "@/lib/editorial/studio-view
 
 export function StudioViewLoading() {
   return (
-    <div role="status" className="py-12 text-center text-[length:var(--text-meta)] text-ink-muted">
-      جاري تحميل بيانات غرفة التحرير…
+    <div className="py-[var(--space-4)]">
+      <LoadingLayout label="جاري تحميل بيانات غرفة التحرير…" />
     </div>
   );
 }

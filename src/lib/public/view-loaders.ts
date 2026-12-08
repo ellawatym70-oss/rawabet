@@ -1,7 +1,7 @@
 import { getSectionByUrlSlug } from "@/lib/format/arabic";
 import { parseSearchParams } from "./search-params";
 import {
-  getHybridFrontpageData, getPublicSiteSettings, getPublishedArticlesPage,
+  getFrontpageSelection, getFrontpageSpotlight, getHybridFrontpageData, getPublicSiteSettings, getPublishedArticlesPage,
   getPublicTopics, getPublicAuthors, getPublicAuthorBySlug, getPublishedCollections,
   getCollectionBySlug, getActiveTopicsForSection, getPublicTopicBySlug, getPublicNavigationData,
 } from "./queries";
@@ -10,6 +10,13 @@ export const publicViewLoaders = {
   async chrome() {
     const [nav, settings] = await Promise.all([getPublicNavigationData(), getPublicSiteSettings()]);
     return { nav, settings };
+  },
+  async feed() {
+    const [{ railArticles, hasPublishedContent }, settings] = await Promise.all([getFrontpageSelection(), getPublicSiteSettings()]);
+    return { data: { railArticles, hasPublishedContent }, settings };
+  },
+  async spotlight() {
+    return { spotlightCollection: await getFrontpageSpotlight() };
   },
   async frontpage() {
     const [data, settings] = await Promise.all([getHybridFrontpageData(), getPublicSiteSettings()]);

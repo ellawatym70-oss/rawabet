@@ -4,6 +4,8 @@ import { useRefreshBrowserData } from "@/components/ui/BrowserData";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
+import dynamic from "next/dynamic";
+import { LoadingLayout } from "@/components/ui/LoadingLayout";
 import { openArticleEditingCopy } from "@/app/studio/articles/edition-actions";
 import { useRouter } from "next/navigation";
 import {
@@ -76,7 +78,9 @@ import {
   ArticleInspectorDrawer,
   type InspectorTabKey,
 } from "./ArticleInspectorDrawer";
-import { TipTapCanvas } from "./TipTapCanvas";
+const TipTapCanvas = dynamic(() => import("./TipTapCanvas").then(module => module.TipTapCanvas), {
+  loading: () => <LoadingLayout label="جاري تحميل أدوات الكتابة…" />,
+});
 
 interface DraftSnapshot {
   type: EditorialArticleType;

@@ -15,7 +15,7 @@ interface ActivityEntry {
 }
 
 
-export async function loadOverview(profile: EditorialProfile) {
+export async function loadOverviewCounters() {
   const supabase = await createClient();
 
   const now = new Date();
@@ -26,18 +26,7 @@ export async function loadOverview(profile: EditorialProfile) {
     Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() + 1, 0, 0, 0)
   ).toISOString();
 
-  const allowActivity = canViewAnalytics(profile);
-
-  const [
-    draftCountRes,
-    inReviewCountRes,
-    scheduledTodayRes,
-    publishedCountRes,
-    reviewQueueRes,
-    scheduledQueueRes,
-    pitchQueueRes,
-    activityRes,
-  ] = await Promise.all([
+  const [draftCountRes, inReviewCountRes, scheduledTodayRes, publishedCountRes] = await Promise.all([
     supabase
       .from("articles")
       .select("id", { count: "exact", head: true })
@@ -56,6 +45,20 @@ export async function loadOverview(profile: EditorialProfile) {
       .from("articles")
       .select("id", { count: "exact", head: true })
       .eq("status", "published"),
+  ]);
+  const counters = [
+    { label: "مسودات نشطة", value: draftCountRes.count ?? 0 },
+    { label: "قيد المراجعة", value: inReviewCountRes.count ?? 0 },
+    { label: "مجدولة اليوم", value: scheduledTodayRes.count ?? 0 },
+    { label: "منشورة", value: publishedCountRes.count ?? 0 },
+  ];
+
+  return { counters };
+}
+
+export async function loadOverviewQueues() {
+  const supabase = await createClient();
+  const [reviewQueueRes, scheduledQueueRes, pitchQueueRes] = await Promise.all([
     supabase
       .from("articles")
       .select("id, title, type, status, updated_at, scheduled_at, is_demo")
@@ -74,27 +77,28 @@ export async function loadOverview(profile: EditorialProfile) {
       .eq("status", "pitch")
       .order("updated_at", { ascending: false })
       .limit(12),
-    allowActivity
-      ? supabase
-          .from("activity_log")
-          .select("id, action, entity_type, from_status, to_status, created_at")
-          .order("created_at", { ascending: false })
-          .limit(10)
-      : Promise.resolve({ data: [] as ActivityEntry[], error: null }),
   ]);
-
-  const counters = [
-    { label: "مسودات نشطة", value: draftCountRes.count ?? 0 },
-    { label: "قيد المراجعة", value: inReviewCountRes.count ?? 0 },
-    { label: "مجدولة اليوم", value: scheduledTodayRes.count ?? 0 },
-    { label: "منشورة", value: publishedCountRes.count ?? 0 },
-  ];
-
   const reviewRows: AttentionArticleRow[] = reviewQueueRes.data ?? [];
   const scheduledRows: AttentionArticleRow[] = scheduledQueueRes.data ?? [];
   const pitchRows: AttentionArticleRow[] = pitchQueueRes.data ?? [];
-  const activityRows: ActivityEntry[] = activityRes.data ?? [];
+  return { reviewRows, scheduledRows, pitchRows };
+}
 
+export async function loadOverviewActivity(profile: EditorialProfile) {
+  const allowActivity = canViewAnalytics(profile);
+  if (!allowActivity) return { allowActivity, activityRows: [] as ActivityEntry[] };
+  const supabase = await createClient();
+  const { data } = await supabase
+    .from("activity_log")
+    .select("id, action, entity_type, from_status, to_status, created_at")
+    .order("created_at", { ascending: false })
+    .limit(10);
+  return { allowActivity, activityRows: data ?? [] };
+}
 
-  return { canCreate: canCreateArticle(profile), allowActivity, counters, reviewRows, scheduledRows, pitchRows, activityRows };
+export async function loadOverview(profile: EditorialProfile) {
+  const [counts, queues, activity] = await Promise.all([
+    loadOverviewCounters(), loadOverviewQueues(), loadOverviewActivity(profile),
+  ]);
+  return { canCreate: canCreateArticle(profile), ...counts, ...queues, ...activity };
 }

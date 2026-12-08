@@ -1,5 +1,7 @@
 "use client";
 
+import { LoadingLayout } from "@/components/ui/LoadingLayout";
+
 import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { Search } from "lucide-react";
@@ -21,8 +23,8 @@ import { parseSearchParams, SEARCH_QUERY_MAX_LENGTH } from "@/lib/public/search-
 
 export function SearchLoading() {
   return (
-    <div role="status" className="mx-auto max-w-[var(--container-max)] px-4 py-12 text-center text-[length:var(--text-meta)] text-ink-muted">
-      جاري تحميل البحث…
+    <div className="mx-auto max-w-[var(--container-max)] px-4 py-8">
+      <LoadingLayout label="جاري تحميل البحث…" />
     </div>
   );
 }
