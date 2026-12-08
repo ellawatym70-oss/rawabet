@@ -3,6 +3,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { safeRedirectPath } from "@/lib/auth/rbac";
 import { getPublicSupabaseEnv, isSupabaseConfigured } from "@/lib/env";
 import { getSectionByUrlSlug } from "@/lib/format/arabic";
+import { createPublicClient } from "@/lib/supabase/public";
 import type { Database } from "@/types/database";
 
 function isStudioPath(pathname: string): boolean {
@@ -90,15 +91,16 @@ export async function proxy(request: NextRequest) {
       decodedSlug = articleMatch[1];
     }
 
+    const publicSupabase = createPublicClient();
     const [{ data: redirectRow, error: redirectError }, { data: published, error: lookupError }] =
       await Promise.all([
-        supabase
+        publicSupabase
           .from("article_slug_redirects")
           .select("old_slug, articles!inner(slug, status)")
           .eq("old_slug", decodedSlug)
           .eq("articles.status", "published")
           .maybeSingle(),
-        supabase
+        publicSupabase
           .from("articles")
           .select("id")
           .eq("slug", decodedSlug)

@@ -1,14 +1,7 @@
 import { connection, NextResponse } from "next/server";
+import { safeDecodeSlug } from "@/lib/public/article-helpers";
 import { getPublishedArticleBySlug, getPublishedArticleFooter, getPublishedReadingArticle } from "@/lib/public/article-queries";
 import { getPublicSiteSettings } from "@/lib/public/queries";
-
-function safeDecodeSlug(raw: string): string {
-  try {
-    return decodeURIComponent(raw);
-  } catch {
-    return raw;
-  }
-}
 
 export async function GET(
   request: Request,

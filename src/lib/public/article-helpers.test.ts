@@ -3,8 +3,10 @@ import { describe, it } from "node:test";
 import {
   buildArticleJsonLd,
   buildRssXml,
+  encodeSlugPathSegment,
   escapeXml,
   extractChapterOutline,
+  safeDecodeSlug,
   sanitizeExternalHref,
   serializeJsonLd,
 } from "./article-helpers.ts";
@@ -108,5 +110,16 @@ describe("Public article reader & SEO helpers", () => {
     );
     assert.equal(xml.includes("<title>تحقيق &lt;خاص&gt; حول الانتباه</title>"), true);
     assert.equal(xml.includes("<description>وصف مختصر &amp; موثق</description>"), true);
+  });
+
+  it("decodes and single-encodes Arabic and already percent-encoded slugs without double encoding", () => {
+    const rawArabic = "قبل-أن-تضغط-على-الرابط";
+    const encodedOnce = encodeURIComponent(rawArabic);
+
+    assert.equal(safeDecodeSlug(encodedOnce), rawArabic);
+    assert.equal(safeDecodeSlug("%ZZ-broken"), "%ZZ-broken");
+    assert.equal(encodeSlugPathSegment(rawArabic), encodedOnce);
+    assert.equal(encodeSlugPathSegment(encodedOnce), encodedOnce);
+    assert.equal(encodeSlugPathSegment("demo-article"), "demo-article");
   });
 });

@@ -16,7 +16,21 @@ export function isSupabaseConfigured() {
 }
 export function createServerClient() {
   return {
-    auth: { async getUser() { return { data: { user: null } }; } },
+    auth: { async getUser() { return { data: { user: { id: "stale-studio-user" } } }; } },
+    from() {
+      // Simulate restrictive authenticated RLS blocking article queries when studio session is inactive.
+      const blocked = {
+        select() { return blocked; },
+        eq() { return blocked; },
+        async maybeSingle() { return { data: null, error: null }; },
+      };
+      return blocked;
+    },
+  };
+}
+
+export function createPublicClient() {
+  return {
     from(table) {
       const filters = new Map();
       const query = {
@@ -43,7 +57,7 @@ test("article documents respect current slugs and published redirects", async (t
   const hooks = registerHooks({
     resolve(specifier, context, nextResolve) {
       if (context.parentURL === proxyUrl.href) {
-        if (["@supabase/ssr", "@/lib/env"].includes(specifier)) {
+        if (["@supabase/ssr", "@/lib/env", "@/lib/supabase/public"].includes(specifier)) {
           return nextResolve(import.meta.url, context);
         }
         if (specifier === "next/server") return nextResolve("next/server.js", context);

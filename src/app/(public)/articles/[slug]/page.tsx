@@ -5,6 +5,7 @@ import { getPublicSiteUrl } from "@/lib/env";
 import { getSectionByType } from "@/lib/format/arabic";
 import {
   buildArticleJsonLd,
+  safeDecodeSlug,
   serializeJsonLd,
 } from "@/lib/public/article-helpers";
 import {
@@ -15,14 +16,6 @@ import { ArticleReaderClient, ArticleReaderLoading } from "@/components/public/a
 
 interface ArticlePageProps {
   params: Promise<{ slug: string }>;
-}
-
-function safeDecodeSlug(raw: string): string {
-  try {
-    return decodeURIComponent(raw);
-  } catch {
-    return raw;
-  }
 }
 
 export async function generateMetadata({

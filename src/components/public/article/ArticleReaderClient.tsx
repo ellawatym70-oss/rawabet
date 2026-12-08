@@ -9,7 +9,10 @@ import { ArticleTemplateHeader } from "./ArticleTemplateHeader";
 import { PublicArticleBody } from "./PublicArticleBody";
 import { ReadingProgressBar } from "./ReadingProgressBar";
 import { BrowserData } from "@/components/ui/BrowserData";
-import { extractChapterOutline } from "@/lib/public/article-helpers";
+import {
+  encodeSlugPathSegment,
+  extractChapterOutline,
+} from "@/lib/public/article-helpers";
 import type { ArticleFooterData, PublicArticleDetail, ReadingArticle } from "@/lib/public/article-queries";
 import type { NumeralStyle } from "@/lib/format/arabic";
 
@@ -28,7 +31,7 @@ export function ArticleReaderLoading() {
 
 export function ArticleReaderClient() {
   const { slug } = useParams<{ slug: string }>();
-  const url = `/api/public/articles/${encodeURIComponent(slug)}`;
+  const url = `/api/public/articles/${encodeSlugPathSegment(slug)}`;
   return (
     <BrowserData<{ article: ReadingArticle; numeralStyle: NumeralStyle }>
       url={`${url}?part=reading`}

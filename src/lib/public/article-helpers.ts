@@ -7,6 +7,24 @@ export function canOptimizeArticleCover(url: string): boolean {
   return url.startsWith("/") || url.includes(".supabase.co/");
 }
 
+/**
+ * Safely decodes a URL slug segment without throwing on malformed percent sequences.
+ */
+export function safeDecodeSlug(raw: string): string {
+  try {
+    return decodeURIComponent(raw);
+  } catch {
+    return raw;
+  }
+}
+
+/**
+ * Normalizes a raw or already percent-encoded slug and encodes it once for URL paths.
+ */
+export function encodeSlugPathSegment(raw: string): string {
+  return encodeURIComponent(safeDecodeSlug(raw));
+}
+
 export interface ChapterOutlineItem {
   id: string;
   index: number;
