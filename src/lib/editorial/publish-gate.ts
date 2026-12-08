@@ -184,12 +184,12 @@ function evaluateTypeRequirements(
     case "data_report": {
       const ok = hasText(td.data_source);
       return {
-        label: "متطلبات تقرير البيانات (مصدر البيانات الرئيس)",
+        label: "المصدر الرئيسي للتقرير",
         passed: ok,
         required: true,
         hint: ok
           ? undefined
-          : "حدّد الجهة المصدرية للبيانات في حقول تقرير البيانات.",
+          : "حدّد المصدر الرئيسي في خانات التقرير.",
       };
     }
     case "news": {
@@ -265,7 +265,7 @@ export function evaluatePublishChecklist(
     : !allNodesHaveSourceName
       ? "كل كتلة رقم أو رسم بياني داخل المتن تتطلب اسم مصدر موثّق."
       : validSourcesCount < 1
-        ? "التحقيقات وتقارير البيانات والأرقام/الرسوم الموثقة تتطلب مصدراً واحداً على الأقل في صندوق المصادر."
+        ? "التحقيقات والتقارير والأرقام/الرسوم الموثقة تتطلب مصدراً واحداً على الأقل في صندوق المصادر."
         : undefined;
 
   const items: ChecklistItem[] = [

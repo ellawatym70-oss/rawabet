@@ -155,7 +155,7 @@ export function ArticleFooterBlocks({
             <div className="grid grid-cols-1 gap-3 border-t border-border-hairline pt-3 sm:grid-cols-2">
               <div>
                 {article.collectionContext.prevArticle ? (
-                  <Link
+                  <a
                     href={`/articles/${encodeURIComponent(
                       article.collectionContext.prevArticle.slug
                     )}`}
@@ -168,13 +168,13 @@ export function ArticleFooterBlocks({
                     <span className="text-[length:var(--text-meta)] font-medium text-ink-primary transition-colors duration-[var(--motion-fast)] group-hover:text-accent-primary">
                       {article.collectionContext.prevArticle.title}
                     </span>
-                  </Link>
+                  </a>
                 ) : null}
               </div>
 
               <div className="sm:text-end">
                 {article.collectionContext.nextArticle ? (
-                  <Link
+                  <a
                     href={`/articles/${encodeURIComponent(
                       article.collectionContext.nextArticle.slug
                     )}`}
@@ -187,7 +187,7 @@ export function ArticleFooterBlocks({
                     <span className="text-[length:var(--text-meta)] font-medium text-ink-primary transition-colors duration-[var(--motion-fast)] group-hover:text-accent-primary">
                       {article.collectionContext.nextArticle.title}
                     </span>
-                  </Link>
+                  </a>
                 ) : null}
               </div>
             </div>

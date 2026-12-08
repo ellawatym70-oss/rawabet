@@ -81,10 +81,10 @@ export const PUBLIC_SECTIONS: readonly PublicSectionDescriptor[] = [
     type: "data_report",
     urlSlug: "data-reports",
     href: "/sections/data-reports",
-    label: "بيانات",
-    heading: "تقارير البيانات",
+    label: "تقارير",
+    heading: "التقارير",
     description:
-      "صحافة بيانات مقروءة بصرياً ومرفقة بجداول وصول واضحة ومنهجية قياس منشورة.",
+      "تقارير موثّقة تعرض ما تكشفه المصادر والبيانات، مع توضيح المنهجية عند الحاجة.",
     isFixed: false,
   },
 ] as const;
@@ -138,7 +138,7 @@ const MAX_INLINE_DYNAMIC_NAV_ITEMS = 2;
  * Builds canonical Fixed + Dynamic header navigation:
  * - Always keeps 4 fixed links (الرئيسية · أخبار · تحقيقات · مقالات).
  * - Appends active dynamic sections (count >= 1) in canonical order:
- *   قصص -> حوارات -> بيانات -> ملفات خاصة.
+ *   قصص -> حوارات -> تقارير -> ملفات خاصة.
  * - Moves dynamic items beyond the first 2 into overflowItems for calm header balance.
  */
 export function buildPublicNavigation(

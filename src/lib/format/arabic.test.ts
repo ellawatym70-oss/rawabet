@@ -52,7 +52,7 @@ describe("Public navigation registry & Fixed+Dynamic builder", () => {
     assert.equal(getSectionUrlByType("data_report"), "/sections/data-reports");
 
     assert.equal(getSectionByUrlSlug("investigations")?.type, "investigation");
-    assert.equal(getSectionByUrlSlug("data-reports")?.label, "بيانات");
+    assert.equal(getSectionByUrlSlug("data-reports")?.label, "تقارير");
     assert.equal(getSectionByUrlSlug("unknown-section"), null);
     assert.equal(getSectionByUrlSlug("axes"), null);
   });
@@ -102,7 +102,7 @@ describe("Public navigation registry & Fixed+Dynamic builder", () => {
     assert.deepEqual(
       nav.overflowItems.map((i) => ({ label: i.label, href: i.href })),
       [
-        { label: "بيانات", href: "/sections/data-reports" },
+        { label: "تقارير", href: "/sections/data-reports" },
         { label: "ملفات خاصة", href: "/collections" },
       ]
     );

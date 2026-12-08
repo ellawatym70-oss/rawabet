@@ -39,8 +39,8 @@ function ArticleCoverFigure({
     article.coverImageUrl.includes("i.ytimg.com/");
 
   return (
-    <Link
-      href={`/articles/${article.slug}`}
+    <a
+      href={`/articles/${encodeURIComponent(article.slug)}`}
       tabIndex={-1}
       aria-hidden="true"
       className={cn(
@@ -62,7 +62,7 @@ function ArticleCoverFigure({
           objectPosition: `${article.coverFocalX * 100}% ${article.coverFocalY * 100}%`,
         }}
       />
-    </Link>
+    </a>
   );
 }
 
@@ -144,7 +144,7 @@ export function PublicArticleCard({
   numeralStyle = "arabic_indic",
   className,
 }: PublicArticleCardProps) {
-  const articleHref = `/articles/${article.slug}`;
+  const articleHref = `/articles/${encodeURIComponent(article.slug)}`;
 
   if (layout === "lead") {
     const hasCover = Boolean(article.coverImageUrl);
@@ -179,12 +179,12 @@ export function PublicArticleCard({
           <CardHeaderSignals article={article} />
 
           <h2 className="font-article text-[length:var(--text-display)] font-bold leading-[var(--leading-display)] text-ink-primary">
-            <Link
+            <a
               href={articleHref}
               className="rounded-[var(--radius-control)] transition-colors duration-[var(--motion-fast)] ease-[var(--motion-ease)] hover:text-accent-primary"
             >
               {article.title}
-            </Link>
+            </a>
           </h2>
 
           {article.excerpt ? (
@@ -233,12 +233,12 @@ export function PublicArticleCard({
           <CardHeaderSignals article={article} />
 
           <h3 className="font-article text-[length:var(--text-h2)] font-bold leading-[var(--leading-h2)] text-ink-primary">
-            <Link
+            <a
               href={articleHref}
               className="rounded-[var(--radius-control)] transition-colors duration-[var(--motion-fast)] ease-[var(--motion-ease)] hover:text-accent-primary"
             >
               {article.title}
-            </Link>
+            </a>
           </h3>
 
           {article.excerpt ? (
@@ -274,12 +274,12 @@ export function PublicArticleCard({
         <CardHeaderSignals article={article} />
 
         <h3 className="text-[length:var(--text-h3)] font-semibold leading-[var(--leading-h3)] text-ink-primary">
-          <Link
+          <a
             href={articleHref}
             className="rounded-[var(--radius-control)] transition-colors duration-[var(--motion-fast)] ease-[var(--motion-ease)] hover:text-accent-primary"
           >
             {article.title}
-          </Link>
+          </a>
         </h3>
 
         {article.excerpt ? (

@@ -1,6 +1,5 @@
 import type { ReactNode } from "react";
 import Image from "next/image";
-import Link from "next/link";
 import {
   ArrowLeft,
   BookMarked,
@@ -540,13 +539,13 @@ export function PublicArticleBody({
                 <Badge variant="contentType" articleType={relType} />
               </div>
               {targetSlug ? (
-                <Link
+                <a
                   href={`/articles/${encodeURIComponent(targetSlug)}`}
                   className="inline-flex items-center gap-2 font-article text-[length:var(--text-h3)] font-bold text-ink-primary transition-colors duration-[var(--motion-fast)] hover:text-accent-primary"
                 >
                   <span>{relTitle}</span>
                   <ArrowLeft size={15} strokeWidth={1.5} aria-hidden="true" />
-                </Link>
+                </a>
               ) : (
                 <p className="font-article text-[length:var(--text-h3)] font-bold text-ink-primary">
                   {relTitle}

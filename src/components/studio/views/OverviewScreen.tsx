@@ -27,7 +27,7 @@ const QUICK_CREATE_SECTIONS: Array<{
   { type: "article", label: "مقال" },
   { type: "interview", label: "حوار" },
   { type: "story", label: "قصة" },
-  { type: "data_report", label: "تقرير بيانات" },
+  { type: "data_report", label: "تقارير" },
 ];
 
 function formatWesternNumber(value: number): string {

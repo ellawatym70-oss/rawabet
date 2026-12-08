@@ -195,7 +195,7 @@ export function EditorialFeedLayout({
                 );
                 return (
                   <li key={item.id} className="py-3.5">
-                    <Link
+                    <a
                       href={`/articles/${encodeURIComponent(item.slug)}`}
                       data-rail-slug={item.slug}
                       className="group flex items-start gap-3 text-start transition-colors duration-[var(--motion-fast)]"
@@ -226,7 +226,7 @@ export function EditorialFeedLayout({
                           {preview}
                         </p>
                       </div>
-                    </Link>
+                    </a>
                   </li>
                 );
               })}
@@ -263,12 +263,12 @@ export function EditorialFeedLayout({
 
                       <header className="space-y-3">
                         <h2 className="font-article text-[length:var(--text-display)] font-bold leading-[var(--leading-display)] text-ink-primary">
-                          <Link
+                          <a
                             href={articleHref}
                             className="transition-colors duration-[var(--motion-fast)] hover:text-accent-primary"
                           >
                             {article.title}
-                          </Link>
+                          </a>
                         </h2>
 
                         {hasSubtitle ? (
@@ -294,7 +294,7 @@ export function EditorialFeedLayout({
                       </div>
 
                       {article.coverImageUrl ? (
-                        <Link
+                        <a
                           href={articleHref}
                           tabIndex={-1}
                           aria-hidden="true"
@@ -315,7 +315,7 @@ export function EditorialFeedLayout({
                               )}% ${Math.round(article.coverFocalY * 100)}%`,
                             }}
                           />
-                        </Link>
+                        </a>
                       ) : null}
 
                       {article.excerpt ? (
@@ -325,13 +325,13 @@ export function EditorialFeedLayout({
                       ) : null}
 
                       <div>
-                        <Link
+                        <a
                           href={articleHref}
                           className="inline-flex min-h-[44px] items-center gap-1.5 text-[length:var(--text-meta)] font-semibold text-accent-primary transition-colors duration-[var(--motion-fast)] hover:text-accent-primary-hover"
                         >
                           <span>اقرأ الموضوع كاملاً</span>
                           <ArrowLeft size={15} strokeWidth={1.75} aria-hidden="true" />
-                        </Link>
+                        </a>
                       </div>
                     </article>
                   );
@@ -353,7 +353,7 @@ export function EditorialFeedLayout({
                     >
                       {hasCover && article.coverImageUrl ? (
                         <div className="md:col-span-5 xl:col-span-4">
-                          <Link
+                          <a
                             href={articleHref}
                             tabIndex={-1}
                             aria-hidden="true"
@@ -374,7 +374,7 @@ export function EditorialFeedLayout({
                                 )}% ${Math.round(article.coverFocalY * 100)}%`,
                               }}
                             />
-                          </Link>
+                          </a>
                         </div>
                       ) : null}
 
@@ -387,12 +387,12 @@ export function EditorialFeedLayout({
                         <FeedHeaderSignals article={article} />
 
                         <h3 className="font-article text-[length:var(--text-h2)] font-bold leading-[var(--leading-h2)] text-ink-primary">
-                          <Link
+                          <a
                             href={articleHref}
                             className="transition-colors duration-[var(--motion-fast)] hover:text-accent-primary"
                           >
                             {article.title}
-                          </Link>
+                          </a>
                         </h3>
 
                         {hasSubtitle ? (
@@ -421,13 +421,13 @@ export function EditorialFeedLayout({
                               kicker={article.kicker}
                               readingTimeMin={article.readingTimeMin}
                             />
-                            <Link
+                            <a
                               href={articleHref}
                               className="inline-flex min-h-[36px] items-center gap-1 text-[length:var(--text-meta)] font-semibold text-accent-primary transition-colors duration-[var(--motion-fast)] hover:text-accent-primary-hover"
                             >
                               <span>تابع القراءة</span>
                               <ArrowLeft size={14} strokeWidth={1.75} aria-hidden="true" />
-                            </Link>
+                            </a>
                           </div>
                         </div>
                       </div>

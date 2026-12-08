@@ -44,7 +44,7 @@ export const ARTICLE_TYPE_META: Record<
   investigation: { label: "تحقيق", Icon: FileSearch, emphasized: true },
   interview: { label: "حوار", Icon: MessageSquareQuote },
   story: { label: "قصة", Icon: BookOpen },
-  data_report: { label: "تقرير بيانات", Icon: BarChart2 },
+  data_report: { label: "تقرير", Icon: BarChart2 },
 };
 
 export const ARTICLE_STATUS_META: Record<

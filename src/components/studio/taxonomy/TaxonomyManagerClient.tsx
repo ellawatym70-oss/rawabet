@@ -128,7 +128,7 @@ const SLOT_METADATA: Array<{
   {
     key: "featured_investigation",
     label: "التحقيق المميّز",
-    description: "مادة تحقيق موثّق أو تقرير بيانات مختار للبروز على الصفحة الأولى.",
+    description: "مادة تحقيق موثّق أو تقرير مختار للبروز على الصفحة الأولى.",
     kind: "article",
   },
   {

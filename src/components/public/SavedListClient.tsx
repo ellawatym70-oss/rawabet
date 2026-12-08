@@ -1,7 +1,6 @@
 "use client";
 
 import { useState, useSyncExternalStore } from "react";
-import Link from "next/link";
 import { BookmarkCheck, Clock, ShieldCheck, Trash2 } from "lucide-react";
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
@@ -88,12 +87,12 @@ export function SavedListClient({
                 </div>
 
                 <h2 className="text-[length:var(--text-h3)] font-semibold leading-[var(--leading-h3)] text-ink-primary">
-                  <Link
-                    href={`/articles/${item.slug}`}
+                  <a
+                    href={`/articles/${encodeURIComponent(item.slug)}`}
                     className="rounded-[var(--radius-control)] transition-colors duration-[var(--motion-fast)] hover:text-accent-primary"
                   >
                     {item.title}
-                  </Link>
+                  </a>
                 </h2>
 
                 <div className="flex flex-wrap items-center gap-4 text-[length:var(--text-meta)] text-ink-muted">

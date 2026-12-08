@@ -342,7 +342,7 @@ export function TypeFieldsSection({
 
       {type === "data_report" ? (
         <>
-          <FormField htmlFor="td-data-source" label="الجهة المصدرية للبيانات">
+          <FormField htmlFor="td-data-source" label="المصدر الرئيسي للتقرير" required>
             <Input
               id="td-data-source"
               density="studio"
@@ -352,10 +352,10 @@ export function TypeFieldsSection({
             />
           </FormField>
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-            <FormField htmlFor="td-collected-at" label="الفترة / تاريخ الجمع">
+            <FormField htmlFor="td-collected-at" label="الفترة التي يغطيها التقرير (اختيارية)">
               <Input
                 id="td-collected-at"
-                type="date"
+                placeholder="مثال: يناير إلى مارس ٢٠٢٦"
                 density="studio"
                 disabled={!editable}
                 value={typeData.collected_at ?? ""}
@@ -364,7 +364,7 @@ export function TypeFieldsSection({
                 }
               />
             </FormField>
-            <FormField htmlFor="td-sample-size" label="حجم العينة">
+            <FormField htmlFor="td-sample-size" label="حجم العينة (اختياري)">
               <Input
                 id="td-sample-size"
                 density="studio"
@@ -377,7 +377,7 @@ export function TypeFieldsSection({
               />
             </FormField>
           </div>
-          <FormField htmlFor="td-dataset-url" label="رابط البيانات الخام (اختياري)">
+          <FormField htmlFor="td-dataset-url" label="رابط المصدر أو البيانات (اختياري)">
             <Input
               id="td-dataset-url"
               latinAlign
@@ -388,7 +388,7 @@ export function TypeFieldsSection({
               placeholder="https://..."
             />
           </FormField>
-          <FormField htmlFor="td-data-method" label="الملاحظة المنهجية">
+          <FormField htmlFor="td-data-method" label="المنهجية وحدود التقرير (اختيارية)">
             <Textarea
               id="td-data-method"
               density="studio"

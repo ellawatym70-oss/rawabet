@@ -653,7 +653,7 @@ export function ArticleTemplateHeader({
     );
   }
 
-  // 6. DATA_REPORT (تقرير بيانات)
+  // 6. DATA_REPORT (تقرير)
   const safeDatasetUrl = sanitizeExternalHref(td.dataset_url ?? null);
 
   return (
@@ -690,13 +690,13 @@ export function ArticleTemplateHeader({
       <AuthorsMetaStrip article={article} numeralStyle={numeralStyle} />
 
       <aside
-        aria-label="بطاقة البيانات والمنهجية"
+        aria-label="مصادر التقرير ومنهجيته"
         className="space-y-3 rounded-[var(--radius-callout)] border border-border-hairline bg-surface-subtle p-5"
       >
         <div className="flex flex-wrap items-center justify-between gap-2">
           <span className="inline-flex items-center gap-1.5 text-[length:var(--text-caption)] font-semibold text-accent-primary">
             <Database size={15} strokeWidth={1.75} aria-hidden="true" />
-            <span>بطاقة مجموعة البيانات</span>
+            <span>مصادر التقرير ومنهجيته</span>
           </span>
           {safeDatasetUrl ? (
             <a
@@ -705,7 +705,7 @@ export function ArticleTemplateHeader({
               rel="noopener noreferrer nofollow"
               className="inline-flex items-center gap-1 text-[length:var(--text-caption)] font-medium text-accent-primary underline underline-offset-4"
             >
-              <span>ملف البيانات المرجعي</span>
+              <span>المصدر المرجعي</span>
               <ExternalLink size={12} strokeWidth={1.5} aria-hidden="true" />
             </a>
           ) : null}
@@ -715,7 +715,7 @@ export function ArticleTemplateHeader({
           {td.data_source ? (
             <div>
               <dt className="text-[length:var(--text-caption)] text-ink-muted">
-                الجهة المصدرية
+                المصدر الرئيسي
               </dt>
               <dd className="font-medium text-ink-primary">{td.data_source}</dd>
             </div>
@@ -723,7 +723,7 @@ export function ArticleTemplateHeader({
           {td.collected_at ? (
             <div>
               <dt className="text-[length:var(--text-caption)] text-ink-muted">
-                فترة الجمع
+                الفترة التي يغطيها التقرير
               </dt>
               <dd className="font-medium text-ink-primary">{td.collected_at}</dd>
             </div>
